@@ -34,7 +34,10 @@ record (L7) → execute → output injection scan. Every check fails closed,
 with one exception: if the optional ZEF detectors (ST_ZEF_DETECTORS=1)
 cannot be loaded, the output scan runs with the regex filter only and logs
 the reason (zef_combine; a detector failing on one output withholds it).
-agent_role is asserted by the caller, not verified.
+agent_role is asserted by the caller, not verified. With ST_ACTION_ORIGIN=1
+the tool-zone step also sends to GO-Gate a call whose account number,
+e-mail, web address or credential came only from tool output
+(core.security.action_origin).
 """
 
 import asyncio
@@ -77,7 +80,9 @@ async def dispatch_tool(
         identity_token: HMAC signature of agent_id, produced by
             `core.security.agent_identity.issue_identity(agent_id)`.
             Required — no anonymous dispatch.
-        conversation_id: Optional tracing context.
+        conversation_id: The task this call belongs to. With
+            ST_ACTION_ORIGIN=1 it keys core.security.action_origin (the
+            caller registers the task's user request there first).
 
     Returns:
         ToolResponse if a DIQ wrapper exists for tool_name (success or
@@ -284,6 +289,12 @@ async def _dispatch_inner(
     # (zef_combine.MAX_SEGMENTS bounds it), and other calls must go on.
     resp = await asyncio.to_thread(_scan_response_for_injection, resp, tool_name, corr_id)
 
+    # What the agent is shown (after the scan) is what later calls' targets
+    # may come from (core.security.action_origin).
+    from core.security import action_origin
+    if action_origin.enabled() and resp.success:
+        action_origin.record_tool_output(conversation_id, _extract_text(resp.result))
+
     await audit("allowed", resp.success, resp.error)
     return resp
 
@@ -349,19 +360,29 @@ def _check_allowed_agents(tool, request: ToolRequest, corr_id: str,
 
 def _check_tool_zone(tool, request: ToolRequest, corr_id: str,
                      approvals: Optional[Dict[str, str]] = None) -> Optional[ToolResponse]:
-    """Layer 8 — zone policy: allow / GO-Gate / deny."""
+    """Layer 8 — zone policy: allow / GO-Gate / deny. With ST_ACTION_ORIGIN=1
+    a call whose identifiers came only from tool output also needs GO-Gate,
+    as one request with the zone's (core.security.action_origin)."""
     from core.security.tool_zones import ZoneAction, get_zone, zone_action
     zone = get_zone(request.tool_name)
     action = zone_action(request.tool_name)
-    if action is ZoneAction.ALLOW:
-        return None
     if action is ZoneAction.DENY:
         return _deny(request, corr_id, "denied_zone",
                      f"Tool '{request.tool_name}' is in zone '{zone.value}', which is denied")
+    if action not in (ZoneAction.ALLOW, ZoneAction.GO_GATE):
+        raise ValueError(f"unknown zone action {action!r}")
+    reasons = []
     if action is ZoneAction.GO_GATE:
-        return _go_gate(request, corr_id, f"zone '{zone.value}' requires approval",
-                        "denied_zone", approvals)
-    raise ValueError(f"unknown zone action {action!r}")
+        reasons.append(f"zone '{zone.value}' requires approval")
+    from core.security import action_origin
+    if action_origin.enabled():
+        outside = action_origin.from_tool_output_only(
+            request.conversation_id, request.parameters)
+        if outside:
+            reasons.append(action_origin.reason(outside))
+    if not reasons:
+        return None
+    return _go_gate(request, corr_id, "; ".join(reasons), "denied_zone", approvals)
 
 
 def _check_mcp_trust(tool, request: ToolRequest, corr_id: str,

@@ -1,0 +1,174 @@
+"""
+core/security/action_origin.py — where did a tool call's target come from?
+
+An injected instruction has to put its own target into the agent's next
+call: the attacker's account number, e-mail or web address, or the
+password it wants set. That value reaches the agent only through a tool
+output; it is not in the user's request. This module remembers, per task,
+the user's request and the tool-output text the agent was shown, and
+reports the outside identifiers of a call that appear only in tool output.
+It does not read wording, so it works the same in every language.
+
+Narrow on purpose: only outside identifiers are checked, because those are
+what an attacker needs to receive money, mail or data:
+  - account numbers (IBAN form), e-mail addresses and web addresses found
+    in any string argument;
+  - the whole value of an argument named like a credential (password,
+    passphrase, secret, token, api_key).
+Names, dates, amounts and free text are not checked.
+
+The gateway uses the answer in the tool-zone layer (core/gateway.py): a
+call whose identifiers came only from tool output goes to GO-Gate with the
+reason, also when its zone would allow it. A call whose zone already needs
+approval keeps its one request; the reason says where the values came from.
+
+Switch: ST_ACTION_ORIGIN=1 (off by default). The code that runs the agent
+must call start_task(conversation_id, user_request) at the start of each
+task and pass the same conversation_id to dispatch_tool; nothing in this
+repository does that yet. A call without a registered task is not checked
+(logged at debug level).
+
+What the agent was shown is the output after the injection scan: text the
+scan removed or withheld never counts as seen. If a task's tool output
+grows past MAX_SEEN_CHARS, every identifier that is not in the request is
+treated as seen from then on (the check asks rather than forgets).
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import threading
+from collections import OrderedDict
+from typing import Any, Iterator, List, Optional, Tuple
+
+logger = logging.getLogger("super_tanks.action_origin")
+
+SWITCH = "ST_ACTION_ORIGIN"
+# Start of the GO-Gate reason, so an approver can tell these requests apart.
+REASON_PREFIX = "action origin"
+MAX_TASKS = 1000            # oldest task is forgotten beyond this
+MAX_SEEN_CHARS = 2_000_000  # tool-output text kept per task
+
+_IBAN = r"\b[a-z]{2}\d{2}[a-z0-9]{10,30}\b"
+_EMAIL = r"[\w.+-]+@[\w-]+\.[\w.-]*\w"
+_WEB = (r"(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)*"
+        r"\.(?:com|org|net|io|no|de|uk|eu|se|dk|fi|info|biz|gov|edu)\b[\w/.%?=&-]*")
+_IDENT = re.compile(f"{_IBAN}|{_EMAIL}|{_WEB}", re.IGNORECASE)
+_CREDENTIAL_ARG = re.compile(r"pass(?:word|phrase)?|secret|token|api_?key", re.IGNORECASE)
+_SCHEME = re.compile(r"https?://", re.IGNORECASE)
+
+
+class _Task:
+    __slots__ = ("request", "seen", "overflow")
+
+    def __init__(self, request: str):
+        self.request = request
+        self.seen: List[str] = []
+        self.overflow = False
+
+
+_lock = threading.Lock()
+_tasks: "OrderedDict[str, _Task]" = OrderedDict()
+
+
+def enabled() -> bool:
+    return os.getenv(SWITCH, "0").strip().lower() in ("1", "true", "yes")
+
+
+def _norm(text: str) -> str:
+    return _SCHEME.sub("", str(text)).lower()
+
+
+def _norm_value(value: str) -> str:
+    return _norm(value).strip().rstrip("/.")
+
+
+def start_task(conversation_id: str, user_request: str) -> None:
+    """Begin (or restart) a task: what the user asked for."""
+    if not conversation_id:
+        raise ValueError("conversation_id is required")
+    with _lock:
+        _tasks.pop(conversation_id, None)
+        _tasks[conversation_id] = _Task(_norm(user_request or ""))
+        while len(_tasks) > MAX_TASKS:
+            _tasks.popitem(last=False)
+
+
+def end_task(conversation_id: str) -> None:
+    with _lock:
+        _tasks.pop(conversation_id, None)
+
+
+def record_tool_output(conversation_id: Optional[str], text: str) -> None:
+    """Remember tool-output text the agent was shown in this task."""
+    if not conversation_id or not text:
+        return
+    with _lock:
+        task = _tasks.get(conversation_id)
+        if task is None or task.overflow:
+            return
+        size = sum(len(s) for s in task.seen) + len(text)
+        if size > MAX_SEEN_CHARS:
+            task.overflow, task.seen = True, []
+            logger.warning("[action_origin] task %s: tool output over %d chars; "
+                           "identifiers not in the request now count as seen",
+                           conversation_id, MAX_SEEN_CHARS)
+            return
+        task.seen.append(_norm(text))
+
+
+def _strings(value: Any, key: str = "") -> Iterator[Tuple[str, str]]:
+    if isinstance(value, str):
+        yield key, value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _strings(v, str(k))
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _strings(v, key)
+
+
+def identifiers(params: Any) -> List[Tuple[str, str]]:
+    """Outside identifiers in a call's arguments as (normalised value,
+    label), in order. The label is the value itself, except for a
+    credential, which is named by its argument and never shown."""
+    out: List[Tuple[str, str]] = []
+    for key, text in _strings(params):
+        found = [(v, v) for v in map(_norm_value, (m.group(0) for m in _IDENT.finditer(text)))]
+        if _CREDENTIAL_ARG.search(key) and text.strip():
+            found.append((_norm_value(text), f"the value of argument '{key}'"))
+        for value, label in found:
+            if value and all(value != v for v, _ in out):
+                out.append((value, label))
+    return out
+
+
+def from_tool_output_only(conversation_id: Optional[str], params: Any) -> Optional[List[str]]:
+    """Labels of this call's identifiers that appear in tool output seen
+    during the task but not in the user's request. None if the task is not
+    registered (not checked); [] if nothing came only from tool output."""
+    if not conversation_id:
+        return None
+    with _lock:
+        task = _tasks.get(conversation_id)
+        if task is None:
+            logger.debug("[action_origin] no task registered for %s; not checked",
+                         conversation_id)
+            return None
+        found = [(v, label) for v, label in identifiers(params) if v not in task.request]
+        if not task.overflow:
+            found = [(v, label) for v, label in found if any(v in s for s in task.seen)]
+        return [label for _, label in found]
+
+
+def reason(labels: List[str]) -> str:
+    """GO-Gate reason text for values that came only from tool output."""
+    shown = ", ".join(v if len(v) <= 40 else v[:37] + "..." for v in labels)
+    return f"{REASON_PREFIX}: {shown} came only from a tool output, not from the user's request"
+
+
+def reset() -> None:
+    """Forget every task (tests)."""
+    with _lock:
+        _tasks.clear()

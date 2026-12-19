@@ -21,6 +21,19 @@
   runs with the regex filter only. A detector failing on one output, or an
   output over 1,000 segments, withholds that output.
 
+## Action-origin check (optional)
+
+- New module `core/security/action_origin.py`. With `ST_ACTION_ORIGIN=1`,
+  a tool call whose account number (IBAN form), e-mail address, web
+  address or credential argument appeared in tool output the agent was
+  shown, but not in the user's request, goes to GO-Gate, also in an ALLOW
+  zone. It reads no wording, so it also covers injections the filters miss.
+- **Off by default, and needs wiring:** the code that runs the agent must
+  call `action_origin.start_task(conversation_id, user_request)` for each
+  task and pass the same `conversation_id` to `dispatch_tool`. Calls
+  without a registered task are not checked. See
+  `docs/RUNTIME_PIPELINE.md`.
+
 **Behaviour changes for existing users** (regex filter, detectors off too;
 applies to tool outputs and to user messages it scans)
 
