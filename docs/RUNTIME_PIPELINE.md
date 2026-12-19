@@ -119,7 +119,8 @@ and write one row to `dispatch_log` with the verdict below.
 | GO-Gate store | closed | failed persist → `denied_subsystem`; failed consume → deny |
 | MCP trust | closed | DB error → `denied_subsystem`; unknown server → deny |
 | tool execution | closed | exception → `tool_error` |
-| output scan | closed | import error, exception or unexpected verdict → output withheld. Regex/normalisation filter only; the Ollama LLM classifier is not used on tool output (it is used on some input channels, where it fails open — see SECURITY.md) |
+| output scan | closed | import error, exception or unexpected verdict → output withheld. Regex/normalisation filter; the Ollama LLM classifier is not used on tool output (it is used on some input channels, where it fails open — see SECURITY.md). Runs in a worker thread. |
+| **ZEF detectors** (optional, `ST_ZEF_DETECTORS=1`) | **open at load, closed per output** | if the detectors cannot be loaded (model or parameter file missing or not matching its pinned SHA-256, library missing), the output scan runs with the regex filter only and logs the reason at ERROR, once. A detector failing on one output, or an output over `zef_combine.MAX_SEGMENTS` (1,000) segments, → that output withheld. See [zef-detectors.md](zef-detectors.md). |
 | **audit write** (`record_dispatch`) | **open** | a failed audit write is logged at ERROR and the dispatch result is still returned. The chain verifier (threat monitor) detects missing or altered rows afterwards, not at dispatch time. |
 | **identity key** | **open-ish** | if neither `SUPER_TANKS_IDENTITY_KEY` nor `data/.identity_key` is available and the key file cannot be written, a per-process random key is used; tokens then only work in that process. |
 | unregistered tool | n/a | `None` is returned; whatever the caller does next is outside the gateway. |

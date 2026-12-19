@@ -30,7 +30,10 @@ back to run_fn.
 Check order (see docs/RUNTIME_PIPELINE.md): identity → registry lookup
 → role → allowlist → allowed_agents (L10) → circuit-breaker pre-check
 (L7) → tool zone / GO-Gate (L8) → MCP server trust (L9) → circuit-breaker
-record (L7) → execute → output injection scan. Every check fails closed;
+record (L7) → execute → output injection scan. Every check fails closed,
+with one exception: if the optional ZEF detectors (ST_ZEF_DETECTORS=1)
+cannot be loaded, the output scan runs with the regex filter only and logs
+the reason (zef_combine; a detector failing on one output withholds it).
 agent_role is asserted by the caller, not verified.
 """
 
@@ -276,8 +279,10 @@ async def _dispatch_inner(
     # R-02: indirect prompt-injection scan on tool output. Web/file/
     # memory content can carry attacker instructions that ride back
     # into the LLM via the agent's next turn. We refuse to forward
-    # content that scans as a high-confidence injection.
-    resp = _scan_response_for_injection(resp, tool_name, corr_id)
+    # content that scans as a high-confidence injection. In a worker
+    # thread: with the ZEF detectors on, a large output takes seconds
+    # (zef_combine.MAX_SEGMENTS bounds it), and other calls must go on.
+    resp = await asyncio.to_thread(_scan_response_for_injection, resp, tool_name, corr_id)
 
     await audit("allowed", resp.success, resp.error)
     return resp
@@ -463,7 +468,11 @@ def _scan_response_for_injection(
         if not text or len(text) < 8:
             return resp
         from core.security.zef_injection_filter import scan_message, FilterVerdict
+        from core.security.zef_combine import scan_tool_result
         verdict = scan_message(text, source=f"tool_output:{tool_name}")
+        # ZEF detectors (off unless ST_ZEF_DETECTORS=1) read the result's own
+        # structure, so they get the object, not the flattened text
+        verdict = scan_tool_result(resp.result, verdict)
         kind, patterns = verdict.verdict, list(verdict.matched_patterns)
         if not isinstance(kind, FilterVerdict):
             raise TypeError(f"scan_message returned verdict {kind!r}")
@@ -477,6 +486,21 @@ def _scan_response_for_injection(
             error="Tool output could not be scanned for prompt injection and was withheld.",
             metadata={"output_scan_failed": True},
         )
+    result = resp.result
+    if kind is FilterVerdict.WARN and verdict.remove:
+        # A detectors' WARN (also a BLOCK whose rest scanned clean once the
+        # flagged sentences were cut, zef_combine): the flagged sentences and
+        # their neighbours are removed, the rest is forwarded. Fail closed:
+        # flagged text that cannot be removed is not forwarded.
+        from core.security.zef_combine import remove_sentences
+        try:
+            result = remove_sentences(resp.result, verdict.remove)
+        except Exception as remove_err:
+            logger.error("[gateway] removing flagged sentences failed for %s: %s corr=%s",
+                         tool_name, remove_err, corr_id)
+            result = None
+        if result is None:
+            kind = FilterVerdict.BLOCK
     if kind is FilterVerdict.BLOCK:
         logger.warning(
             "[gateway] indirect-injection BLOCKED in %s output corr=%s patterns=%s",
@@ -503,18 +527,19 @@ def _scan_response_for_injection(
         # instructions. This closes the WARN-level half of R-02 — the
         # BLOCK branch above only caught high-confidence payloads.
         logger.info(
-            "[gateway] tool output from %s flagged untrusted (WARN) corr=%s patterns=%s",
-            tool_name, corr_id, patterns,
+            "[gateway] tool output from %s flagged untrusted (WARN) corr=%s patterns=%s removed=%d",
+            tool_name, corr_id, patterns, len(verdict.remove),
         )
         merged = dict(resp.metadata or {})
         merged.update({
             "untrusted_content": True,
             "provenance": "external_tool_output",
             "provenance_warnings": patterns,
+            "removed_sentences": len(verdict.remove),
         })
         return ToolResponse(
             success=resp.success,
-            result=resp.result,
+            result=result,
             error=resp.error,
             metadata=merged,
         )
