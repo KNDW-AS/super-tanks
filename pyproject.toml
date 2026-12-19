@@ -47,8 +47,9 @@ web = ["duckduckgo-search>=8.0", "playwright>=1.55", "beautifulsoup4>=4.13", "ma
 voice = ["faster-whisper>=1.2", "sounddevice>=0.5", "torch>=2.6"]
 # ZEF detectors for tool outputs (ST_ZEF_DETECTORS=1; model via scripts/zef_fetch_model.py).
 # zef-gpu runs phrase similarity on an NVIDIA GPU (CUDA); install one of the two, not both.
-zef = ["onnxruntime>=1.31", "tokenizers>=0.23", "numpy>=2.0"]
-zef-gpu = ["onnxruntime-gpu>=1.31", "tokenizers>=0.23", "numpy>=2.0"]
+# tokenizers < 1: 1.0 removed enable_truncation/enable_padding (zef_phrase_similarity).
+zef = ["onnxruntime>=1.31", "tokenizers>=0.23,<1", "numpy>=2.0"]
+zef-gpu = ["onnxruntime-gpu>=1.31", "tokenizers>=0.23,<1", "numpy>=2.0"]
 dev = [
     "pytest>=9.0",
     "pytest-asyncio>=1.3",
