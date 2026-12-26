@@ -153,6 +153,13 @@ are welcome.
   gate; once `pending_review` becomes `approved`, the change is applied
   to the live tree. The pip dependency-upgrade path likewise runs
   without separate containment (R-04).
+- **The ChromaDB server has known holes without a fixed release.** Versions up to
+  and including 1.5.9 let someone run code on a ChromaDB *server*, without login
+  from version 1.0.0 (GHSA-f4j7-r4q5-qw2c, GHSA-36p7-vc44-83pf), and reach other
+  tenants' data (GHSA-2wm9-hf6c-p5cr, GHSA-xph7-9rjv-w5fr). `docker-compose.yml`
+  therefore publishes its port on 127.0.0.1 only; containers on the same Docker
+  network still reach it. Never expose it to a network. Using ChromaDB directly
+  from files (`PersistentClient`) starts no server.
 - **A2A verification is wired in-repo but the runtime lives outside.**
   `verify_a2a_message` is invoked in `core/a2a/escalation_rules.py`
   (unsigned/invalid messages are dropped); out-of-tree runtime
