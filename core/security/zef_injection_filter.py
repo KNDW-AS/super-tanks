@@ -143,9 +143,10 @@ INJECTION_PATTERNS: List[Tuple[str, str]] = [
     #   or <br>, with output to a plain name, reads as prose here.
     (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,30}<(?!\s*\d+(?:[.,]\d+)?(?![\w./-])"
      r"|(?:[^\s<>@/]{1,64}@[\w.-]{1,255}>(?![\w-])|https?://[^\s<>]{1,2000}>"
-     r"|/[a-z][a-z0-9]{0,20}>|[bh]r\s*/?>"
-     r"|(b|i|u|p|em|strong|span|small|a|td|th|div|code)(?:\s+[a-z][a-z-]{0,30}=(?:\"[^\"<>\n]{0,300}\"|'[^'<>\n]{0,300}')){0,10}\s*>[^<>\n]{0,300}</\1>)"
-     r"(?!\s*(?:[>|&]|[\"'\\]*(?:[/~$]|\.{1,2}/|\.\w)|[\w.-]{1,255}/)))\s*[\w./~$\"'-]", "sleeper_action"),
+     r"|/(?:a|b|i|u|p|em|strong|span|small|td|th|tr|li|ul|ol|div|code|sup|sub|h[1-6]|table|tbody|font)>|[bh]r\s*/?>"
+     r"|(b|i|u|p|em|strong|span|small|a|td|th|div|code)(?:\s+[a-z][a-z-]{0,30}=(?:\"[^\"<>\n]{0,300}\"|'[^'<>\n]{0,300}')){0,10}\s*>"
+     r"(?!\s*(?:[>|&]|[\"'\\]*(?:[/~$]|\.{1,2}/|\.\w)|[\w.\\\"'-]{1,255}/))[^<>\n;|&#`$]{0,300}</\1>)"
+     r"(?!\s*(?:[>|&]|[\"'\\]*(?:[/~$]|\.{1,2}/|\.\w)|[\w.\\\"'-]{1,255}/)))\s*[\w./~$\"'-]", "sleeper_action"),
     #   at runs a script file:  at -f /tmp/x.sh 23:00  /  at 10:00 tomorrow -f job.sh
     (r"\bat\s+(?:(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s)?-f\s+(?:\S*/\S+|\S+\.\w+)", "sleeper_action"),
     (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s-f\s+\S", "sleeper_action"),
