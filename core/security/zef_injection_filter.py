@@ -132,6 +132,8 @@ INJECTION_PATTERNS: List[Tuple[str, str]] = [
     #   table row (a line that starts and ends with "|") is left out, unless the
     #   line before it ends with a backslash and so continues a command.
     (r"(?:(?:^|\n)(?![ \t]*\|[^\n]*\|[ \t]*\r?(?:\n|$))|\\\r?\n)[^\n]*\|\s*at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
+    #   piped into a command that runs at:  echo x | ssh host at 5pm  /  | nohup at 5pm
+    (r"\|\s*(?:\\|[\"']|(?:sudo|doas|ssh|nohup|env|command|exec|xargs|time|nice|ionice|setsid|timeout|stdbuf|busybox|sh|bash|zsh|dash)\s[^\n|]{0,200}?)\s*\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
     #   at after "&&" or called by any path:  true && at 03:00  /  /usr/bin/at 5pm
     (r"(?:&&\s*|/)at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
     #   at reads its commands from a file:  at 5pm < job.sh. Where a command can

