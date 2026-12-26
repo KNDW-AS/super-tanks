@@ -88,7 +88,10 @@ DETECTOR_ERROR = "zef:detector_error"
 # segment on CPU, so 1,000 segments is 10–20 s (in the gateway's worker
 # thread). The largest of 22,600 test outputs has 369 (AgentDojo).
 # Larger outputs are withheld: scanning only part would let an attacker put
-# the injection after the cut.
+# the injection after the cut. Left as it is on purpose: the cap is the only
+# bound on the CPU time an output the attacker controls can cost, so scanning
+# the rest in further batches only moves it; and forwarding just the scanned
+# first part would give the agent a list cut off without a word.
 MAX_SEGMENTS = 1000
 
 _RANK = {FilterVerdict.PASS: 0, FilterVerdict.WARN: 1, FilterVerdict.BLOCK: 2}
