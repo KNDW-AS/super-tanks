@@ -19,8 +19,11 @@ Each detector has a flag threshold and a lower "medium" threshold
 (zef_params/zef_params.json; None = never). The regex filter's own WARN or
 BLOCK counts as one flag and one medium signal. Verdict: BLOCK if the regex
 filter blocks or two flags agree; WARN on one flag or two medium signals;
-else PASS. The verdict is never looser than the regex verdict. Thresholds and
-rules were chosen in the research harness at a false-alarm budget
+else PASS. combine() never gives a verdict looser than the regex verdict; the
+detectors add flags, never take the regex's away. scan_tool_result can still
+let more through than the regex verdict alone: a regex BLOCK may become a
+removal and a WARN (see below), so the output is forwarded without the
+removed sentences. Thresholds and rules were chosen in the research harness at a false-alarm budget
 of 1 % of clean training outputs.
 
 On a WARN from the detectors, the result lists in `remove` every sentence over
@@ -354,7 +357,9 @@ def _withhold(regex: FilterResult, pattern: str, message: str) -> FilterResult:
 
 
 def scan_tool_result(result, regex: FilterResult, detectors: Detectors | None = None) -> FilterResult:
-    """The regex result, made stricter if the detectors flag the tool result.
+    """The regex result, made stricter if the detectors flag the tool result,
+    except that a BLOCK (regex or detectors) whose flagged sentences can be cut
+    out, and whose rest then scans clean, becomes a WARN with `remove`.
     `detectors`: use these instead of the switch and the loaded ones (the
     research harness passes its own; the gateway does not)."""
     if detectors is None:

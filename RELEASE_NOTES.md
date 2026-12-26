@@ -6,7 +6,10 @@
   phrase similarity (multilingual sentence embeddings), a phrase matcher
   that tolerates misspellings, an instruction detector (character n-grams,
   logistic regression) and a check for orders hidden in nested data (JSON,
-  CSV, HTML comments). They can only make the regex verdict stricter. New
+  CSV, HTML comments). They add flags to the regex filter's and never clear
+  one, except that a BLOCK whose flagged sentences can be cut out, with a rest
+  that then raises no signal, becomes a WARN: the output is forwarded without
+  those sentences instead of being withheld whole. New
   modules `core/security/zef_normalize.py`, `zef_segment.py`,
   `zef_phrase_similarity.py`, `zef_phrase_match.py`, `zef_instruction.py`
   and `zef_combine.py`; parameter files in `core/security/zef_params/`.

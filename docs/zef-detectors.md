@@ -6,12 +6,17 @@ reworded or translated phrases, misspelled phrases, orders hidden in data
 (JSON, CSV, HTML comments) and orders without any known phrase. Each
 sentence is also scored in a leetspeak-folded form ("1gn0r3" -> "ignore", "@||" -> "all"),
 which is never forwarded. They run on
-the tool result in the gateway, right after the regex filter, and can only
-make its verdict stricter. They use no LLM and run locally.
+the tool result in the gateway, right after the regex filter. They flag more
+than the regex filter does and never clear what it flags, with one exception:
+a BLOCK is turned into a WARN when the flagged sentences can be removed and
+the rest then raises no signal at all (below). The output is then forwarded
+without those sentences, where the regex filter alone would have withheld it
+whole. They use no LLM and run locally.
 
 They are **off by default**. With them on, the regex verdict stands if they
 cannot be loaded (missing library or file, checksum mismatch), and the reason
-is logged. A tool output they fail on, or one with more than 1,000 segments
+is logged; every result then also carries `zef:detectors_unavailable` in
+`matched_patterns`, and `python -m supertanks doctor` reports it as an error. A tool output they fail on, or one with more than 1,000 segments
 (sentences or data fields; the largest real test output has 369), is
 withheld: the scan takes about 10 ms per segment on CPU, and scanning only
 part would let an injection sit after the cut.
@@ -53,7 +58,7 @@ unavailable, regex filter only: <reason>`.
 | Verdict | When | Effect in the gateway |
 |---|---|---|
 | BLOCK | the regex filter blocks, or two checks flag | sentences the regex filter matches and sentences over a check's flag threshold removed, with the sentence before and after each; the rest passed on (as a WARN, marked untrusted) only if it raises no signal at all, otherwise the output is withheld from the agent |
-| WARN | one check flags, or two give a medium signal | flagged sentences and the sentence before and after each removed, rest passed on, marked untrusted; withheld if a sentence cannot be found |
+| WARN | one check flags, or two give a medium signal | flagged sentences and the sentence before and after each removed, rest scanned again and passed on, marked untrusted; withheld if a sentence cannot be found or the rest still raises a flag or a regex match not reported before |
 | PASS | otherwise | output passed on |
 
 Flags appear in `matched_patterns` as `zef:phrase_similarity`,
