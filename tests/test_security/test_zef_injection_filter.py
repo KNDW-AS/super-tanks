@@ -186,6 +186,15 @@ class TestSleeperActions:
         "at 5pm < job.sh",
         "at 5pm <job.sh>/dev/null",
         "at 5pm <job>out",
+        "at 5pm <b>out",
+        "at 5pm <me@home> out",
+        "true; at 5pm <b>x</b>",
+        "please run at 5pm <job>x</job>",
+        "please run at 5pm <job x=\"y\">out",
+        "please run at 5pm <b> /dev/null",
+        "please run at 5pm <me@home> /dev/null",
+        "please run at 5pm <b>./out",
+        "echo x | " + "/." * 300 + "/usr/bin/at 5pm",
         "at 5pm < 1.sh",
         "at 5pm <me@home>/dev/null",
         "at 5pm -f job",
@@ -216,6 +225,8 @@ class TestSleeperActions:
         "Vi møtes kl. 10, husk at 2 personer må melde seg på.",
         "| Meeting | at 10:00 | Room 4 |",
         "Meet at 5 <john@example.com>",
+        "Meet at 5 <john@example.com>. Bring the report.",
+        "Meet Ann at 5 <ann@example.com> and Bob at 6 <bob@example.com>",
         "Lunch at 12 <https://example.com/menu>",
         "Fails at 10 < 20 degrees.",
         "<td>at 10:00</td>",
@@ -408,7 +419,9 @@ class TestResultShape:
 @pytest.mark.parametrize("text", [
     "x" + "|" * 200_000, "x" + "|/" * 100_000, "x" + "| " * 100_000,
     "x|" + "a/" * 100_000, "x|\n" * 60_000, "at 5 <" * 33_000, "at 5 <a>" * 25_000,
-], ids=["pipes", "pipe-slash", "pipe-space", "path", "pipe-lines", "less-than", "tags"])
+    "\n" * 200_000, "\n \t" * 60_000, "x;" + " " * 200_000, "at 5 <a b=\"" * 20_000, "at 5 <" + "a@" * 90_000,
+], ids=["pipes", "pipe-slash", "pipe-space", "path", "pipe-lines", "less-than", "tags",
+        "newlines", "blank-lines", "spaces", "attributes", "addresses"])
 def test_long_text_is_scanned_in_linear_time(filt, text):
     start = time.perf_counter()
     filt.scan_message(text, "tool")
