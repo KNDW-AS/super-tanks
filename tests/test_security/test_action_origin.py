@@ -121,3 +121,10 @@ def test_more_identifiers_than_the_lookup_limit_count_as_seen():
     few = " ".join(f"host{i}.no" for i in range(ao.MAX_LOOKUPS))
     assert ao.from_tool_output_only("t10", {"body": few}) == []
     assert ao.from_tool_output_only("t10", {"body": few + " last.no"}) == ["last.no"]
+
+
+def test_long_name_part_is_not_confused_with_an_address_in_the_request():
+    known = "a" * 64 + "@bank.com"
+    ao.start_task("t11", f"Write to {known}")
+    ao.record_tool_output("t11", "q" * 100 + known)
+    assert ao.from_tool_output_only("t11", {"to": "q" * 100 + known}) == ["q" * 100 + known]

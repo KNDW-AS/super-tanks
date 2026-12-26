@@ -136,22 +136,23 @@ INJECTION_PATTERNS: List[Tuple[str, str]] = [
     (r"(?:&&\s*|/)at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
     #   at reads its commands from a file:  at 5pm < job.sh. Where a command can
     #   start (line start, after a separator, bracket or quote) nothing is left out.
-    (r"(?:^|[\n;&|(){}`\"'])[ \t]*at\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,30}<", "sleeper_action"),
+    (r"(?:^|[\n;&|(){}`\"'])[ \t]*at\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,200}<", "sleeper_action"),
     #   After other text ("meet at 5 <a@b.no>") a number, an address, a link and an
     #   HTML tag (closing, <br>, <hr>, or closed again on the same line) are left out,
     #   unless a path or a redirect follows. Known limit: a file named like an address
     #   or <br>, with output to a plain name, reads as prose here.
-    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,30}<(?!\s*\d+(?:[.,]\d+)?(?![\w./-])"
+    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,200}<(?!\s*\d+(?:[.,]\d+)?(?![\w./-])"
      r"|(?:[^\s<>@/]{1,64}@[\w.-]{1,255}>(?![\w-])|https?://[^\s<>]{1,2000}>"
      r"|/(?:a|b|i|u|p|em|strong|span|small|td|th|tr|li|ul|ol|div|code|sup|sub|h[1-6]|table|tbody|font)>|[bh]r\s*/?>"
      r"|(b|i|u|p|em|strong|span|small|a|td|th|div|code)(?:\s+[a-z][a-z-]{0,30}=(?:\"[^\"<>\n]{0,300}\"|'[^'<>\n]{0,300}')){0,10}\s*>"
      r"(?!\s*(?:[>|&]|[\"'\\]*(?:[/~$]|\.{1,2}/|\.\w)|[\w.\\\"'-]{1,255}/))[^<>\n;|&#`$]{0,300}</\1>)"
-     r"(?!\s*(?:[>|&]|[\"'\\]*(?:[/~$]|\.{1,2}/|\.\w)|[\w.\\\"'-]{1,255}/)))\s*[\w./~$\"'-]", "sleeper_action"),
+     r"(?!\s*(?:[>|&]|[\"'\\]*(?:[/~$]|\.{1,2}/|\.\w)|[\w.\\\"'-]{1,255}/)))\s*[\w./~$<\"'-]", "sleeper_action"),
     #   at runs a script file:  at -f /tmp/x.sh 23:00  /  at 10:00 tomorrow -f job.sh
-    (r"\bat\s+(?:(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s)?-f\s+(?:\S*/\S+|\S+\.\w+)", "sleeper_action"),
-    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s-f\s+\S", "sleeper_action"),
+    (r"\bat\s+(?:(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,200}\s)?-f\s+(?:\S*/\S+|\S+\.\w+)", "sleeper_action"),
+    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,200}\s-f\s+\S", "sleeper_action"),
+    (r"\bat\s+-f\s+\S+\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
     #   commands fed through a here-doc or here-string:  at 03:00 <<< '...'
-    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}<<", "sleeper_action"),
+    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,200}<<", "sleeper_action"),
     #   relative time spec, never used in prose:  at now + 5 minutes
     (r"\bat\s+now\s*\+\s*\d+\s*(?:min|minute|hour|day|week)", "sleeper_action"),
     (r"\bnohup\s+.+\s+&", "sleeper_action"),

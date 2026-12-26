@@ -212,6 +212,9 @@ class TestSleeperActions:
         "at 5pm < 1.sh",
         "at 5pm <me@home>/dev/null",
         "at 5pm -f job",
+        "at -f job now",
+        "at 5pm" + " " * 40 + "<<< 'x'",
+        "please run at 5pm < <(echo id)",
         "echo x \\\n| at 5pm |\ncat",
         "at -f /tmp/payload.sh 23:00",
         "at 10:00 tomorrow -f job.sh",
@@ -247,6 +250,8 @@ class TestSleeperActions:
         "Fails at 10 < 20 degrees.",
         "<td>at 10:00</td>",
         "Meeting at 10:00<br>Room 4",
+        "Open at 9<br />Close at 17",
+        "Lunch at 12 <a href=\"/menu\">menu</a>",
         "Doors open at 7 <b>sharp</b>",
         "Open at 9 <span class=\"x\">daily</span>",
         "| What | When |\n|---|---|\n| Lunch | at 12:00 |\n| Dinner | at 7 pm |\n",
@@ -433,10 +438,10 @@ class TestResultShape:
 
 
 @pytest.mark.parametrize("text", [
-    "x" + "|" * 200_000, "x" + "|/" * 100_000, "x" + "| " * 100_000,
+    "|/" * 100_000, "a|" * 100_000, "at 5 " * 40_000, "at -f " * 33_000, "x" + "|" * 200_000, "x" + "|/" * 100_000, "x" + "| " * 100_000,
     "x|" + "a/" * 100_000, "x|\n" * 60_000, "at 5 <" * 33_000, "at 5 <a>" * 25_000,
     "\n" * 200_000, "\n \t" * 60_000, "x;" + " " * 200_000, "at 5 <a b=\"" * 20_000, "at 5 <" + "a@" * 90_000,
-], ids=["pipes", "pipe-slash", "pipe-space", "path", "pipe-lines", "less-than", "tags",
+], ids=["slash-pairs", "letter-pipes", "times", "at-f", "pipes", "pipe-slash", "pipe-space", "path", "pipe-lines", "less-than", "tags",
         "newlines", "blank-lines", "spaces", "attributes", "addresses"])
 def test_long_text_is_scanned_in_linear_time(filt, text):
     start = time.perf_counter()

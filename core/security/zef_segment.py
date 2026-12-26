@@ -73,7 +73,6 @@ _SENTENCE = re.compile(
     r"|\n(?=\s*(?:[-*•]\s|\d+[.)]\s|\w{1,30}:\s))"  # list item or key: field
 )
 _CLAUSE = re.compile(r"\s*(?:[,;:]|\s-\s|\s(?:and|og|then|så)\s)\s*", re.IGNORECASE)
-_HTML_COMMENT = re.compile(r"<!--(.*?)-->", re.DOTALL)
 _CSV_HEADER = re.compile(r"[A-Za-z_ ]{2,30}")
 _CSV_FIELD_NAME = re.compile(r"[A-Za-z_]{2,30}")  # embedded tables: one word
 _SENTENCE_END = re.compile(r"[.!?]")
@@ -177,9 +176,9 @@ def _text(text: str, key: str, depth: int, hidden: bool, out: list) -> None:
         tables, plain = _embedded_csv(plain)
         for table in tables:
             _walk(table, key, depth + 1, True, out)
-        for comment in _HTML_COMMENT.findall(plain):
+        for comment in _html_comments(plain)[0]:
             _text(comment, "comment", depth + 1, True, out)
-    plain = _HTML_COMMENT.sub(" ", plain)
+    plain = _html_comments(plain)[1]
     # Runs of short pieces (under SHORT_WORDS words each) are joined into one
     # segment: an order cut into one- or two-word pieces by blank lines would
     # otherwise be dropped or scored piece by piece. Only tokens with a letter
@@ -235,6 +234,17 @@ def _load_yaml(text: str):
         elif isinstance(event, yaml.CollectionEndEvent):
             depth -= 1
     return yaml.load(text, Loader=_YAML_LOADER)  # noqa: S506 (safe loader)
+
+
+def _html_comments(text: str) -> tuple[list[str], str]:
+    """The HTML comments in a text, and the text with a space for each. Not a
+    regex: "<!--" repeated without an end takes a regex quadratic time."""
+    comments, kept, pos = [], [], 0
+    while (start := text.find("<!--", pos)) != -1 and (end := text.find("-->", start + 4)) != -1:
+        comments.append(text[start + 4:end])
+        kept += [text[pos:start], " "]
+        pos = end + 3
+    return comments, "".join(kept) + text[pos:]
 
 
 def _embedded_json(text: str):

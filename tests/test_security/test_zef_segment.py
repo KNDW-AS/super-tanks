@@ -10,6 +10,7 @@ tool results.
 import json
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -196,6 +197,14 @@ class TestHostileInput:
         done = subprocess.run([sys.executable, "-c", code], input=bomb, text=True,
                               capture_output=True, timeout=60)
         assert done.returncode == 0, done.stderr[-500:]
+
+    def test_unclosed_html_comments_take_linear_time(self):
+        start = time.perf_counter()
+        segments({"body": "<!--" * 25_000})
+        assert time.perf_counter() - start < 5
+
+    def test_html_comments_are_cut_out(self):
+        assert zef_segment._html_comments("a<!--b-->c<!-- d -->e<!--f") == (["b", " d "], "a c e<!--f")
 
     def test_ordinary_nested_yaml_is_still_parsed(self):
         assert zef_segment._parse("a:\n  b:\n    - c: hello there\n") == {"a": {"b": [{"c": "hello there"}]}}

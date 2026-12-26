@@ -132,13 +132,26 @@ def _strings(value: Any, key: str = "") -> Iterator[Tuple[str, str]]:
             yield from _strings(v, key)
 
 
+def _found(text: str) -> Iterator[str]:
+    """Identifiers in a text. An address whose name part is longer than the
+    pattern's 64 characters is given whole, not as its last 64."""
+    end = 0
+    for m in _IDENT.finditer(text):
+        start = m.start()
+        if text.find("@", start, m.end()) == start + 64:
+            while start > end and (text[start - 1].isalnum() or text[start - 1] in "_.+-"):
+                start -= 1
+        end = m.end()
+        yield text[start:end]
+
+
 def identifiers(params: Any) -> List[Tuple[str, str]]:
     """Outside identifiers in a call's arguments as (normalised value,
     label), in order. The label is the value itself, except for a
     credential, which is named by its argument and never shown."""
     out: dict[str, str] = {}
     for key, text in _strings(params):
-        found = [(v, v) for v in map(_norm_value, (m.group(0) for m in _IDENT.finditer(text)))]
+        found = [(v, v) for v in map(_norm_value, _found(text))]
         if _CREDENTIAL_ARG.search(key) and text.strip():
             found.append((_norm_value(text), f"the value of argument '{key}'"))
         for value, label in found:
