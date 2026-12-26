@@ -48,8 +48,10 @@ services:
     container_name: super-tanks-chromadb
     volumes:
       - chroma-data:/chroma/chroma
+    # This machine only: the ChromaDB server has known holes without a fixed release
+    # (code execution without login, GHSA-f4j7-r4q5-qw2c). See SECURITY.md.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - IS_PERSISTENT=TRUE
       - ANONYMIZED_TELEMETRY=FALSE
