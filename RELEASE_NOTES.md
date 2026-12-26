@@ -24,6 +24,8 @@
 - After the flagged sentences of a WARN are removed, the rest is scanned
   again (regex filter and detectors, scores reused). A flag, or a regex match
   the regex filter had not already reported, in the rest withholds the output.
+- CI installs the `zef` extra's libraries and fetches the model files (cached),
+  so the nine model tests run there instead of being skipped.
 - If the detectors cannot be loaded, the output scan logs the reason and
   runs with the regex filter only. Every result then carries
   `zef:detectors_unavailable` in `matched_patterns` (the verdict is

@@ -35,6 +35,18 @@ jobs:
             requests==2.32.5 \
             confusables==1.2.0 \
             PyYAML==6.0.3
+          # The `zef` extra (same version ranges as the project file), so the nine
+          # tests that need the ZEF phrase-similarity model run instead of being skipped.
+          pip install "onnxruntime>=1.31" "tokenizers>=0.23,<1" "numpy>=2.0"
+
+      - name: Cache ZEF model files
+        uses: actions/cache@v4
+        with:
+          path: data/zef
+          key: zef-model-${{ hashFiles('core/security/zef_phrase_similarity.py') }}
+
+      - name: Fetch ZEF model files
+        run: python -m scripts.zef_fetch_model
 
       - name: Run test suite
         run: pytest --cov=core --cov=scripts --cov-report=term-missing:skip-covered --cov-fail-under=70
