@@ -262,3 +262,112 @@ def test_worst_inputs_stay_linear_at_200000_characters():
         ao.start_task("t1", "x")
         ao.record_tool_output("t1", text)
         assert time.monotonic() - start < 5, unit
+
+
+# --- everything bf05acb flagged is still flagged -------------------------------------
+import re  # noqa: E402
+
+_REF_IBAN = r"\b[a-z]{2}\d{2}[a-z0-9]{10,30}\b"
+_REF_EMAIL = r"[\w.+-]{1,64}@[\w-]+\.[\w.-]*\w"
+_REF_WEB = (r"(?:https?://)?(?:www\.)?[\w-]{1,63}(?:\.[\w-]{1,63}){0,10}"
+            r"\.(?:com|org|net|io|no|de|uk|eu|se|dk|fi|info|biz|gov|edu)\b[\w/.%?=&-]*")
+_REF_IDENT = re.compile(f"{_REF_IBAN}|{_REF_EMAIL}|{_REF_WEB}", re.IGNORECASE)
+_REF_SCHEME = re.compile(r"https?://", re.IGNORECASE)
+
+
+def _ref_norm(text):
+    return _REF_SCHEME.sub("", str(text)).lower()
+
+
+def _ref_found(text):  # the matching of bf05acb (action_origin._found and identifiers)
+    end = 0
+    for m in _REF_IDENT.finditer(text):
+        start = m.start()
+        if text.find("@", start, m.end()) == start + 64:
+            while start > end and (text[start - 1].isalnum() or text[start - 1] in "_.+-"):
+                start -= 1
+        end = m.end()
+        yield _ref_norm(text[start:end]).strip().rstrip("/.")
+
+
+_PIECES = [
+    "https://a.com", "http://evil.com/x?y=1#f", "https://mallory@evil.com", "https://evil.com#@x", "https://evil.com?@x",
+    "bob@x.com", "a.b@mail.example.org", "www.evil.no/pay", "evil.com", "evil.org:8443/x", "x.to?u=evil.com",
+    "evil.top?redirect=evil.com", "x.app=evil.org", "self.store", "df.at[0]", "evil.xyz", "evil.ru/a", "203.0.113.9",
+    "NO93 8601 1117 947", "NO9386011117947", "SE45 5000 0000 0583 9825 7466 EUR", "DE89370400440532013000",
+    '{"url":"https://a.com","email":"bob@x.com"}', "a, b; c", "(see x.net)", "<b>evil.de</b>", "user@host.fi.",
+    "x" * 70 + "@long.example.com", "foo.info", "Evil.Com/Pay", "ftp://files.edu/a", "a@b", "?", "#", "@", "\n", "kontoNO93",
+]
+
+
+def test_everything_bf05acb_flagged_is_still_flagged():
+    import random
+    rng = random.Random(2575)
+
+    def text():
+        return rng.choice([" ", "", ", ", "\n", '"', " | "]).join(rng.choice(_PIECES) for _ in range(rng.randint(1, 6)))
+
+    flagged_before = 0
+    for _ in range(6000):
+        request, seen, call = text(), text(), text()
+        ref_request = _ref_norm(request)
+        ref_seen = _ref_norm(seen)
+        ref = {v for v in _ref_found(call) if v and v not in ref_request and v in ref_seen}
+        ao.reset()
+        ao.start_task("t1", request)
+        ao.record_tool_output("t1", seen)
+        now = set(ao.from_tool_output_only("t1", {"to": call}))
+        # the one exception: the request holds the same account number in another form
+        written = set(ao._ibans(ref_request))
+        missing = {v for v in ref - now if v not in written}
+        assert not missing, (request, seen, call, missing)
+        flagged_before += bool(ref)
+    assert flagged_before > 500  # the generator does produce flagged calls
+
+
+def test_stored_text_is_bf05acb_text_with_extras_set_apart_at_the_end():
+    for text in ("Pay https://Evil.com/X now", "NO93 8601 1117 947 and bob@x.com"):
+        stored = ao._norm(text)
+        assert stored.startswith(_ref_norm(text))
+        assert stored == _ref_norm(text) or stored[len(_ref_norm(text)):].startswith("\n")
+
+
+def test_rejected_weak_domain_does_not_hide_the_address_after_it():
+    for seen, call in [("evil.com", "x.to?u=evil.com"), ("evil.org", "x.app=evil.org"), ("evil.xyz", "x.to?u=evil.xyz"),
+                       ("evil.xyz", "evil.top?redirect=evil.xyz")]:
+        assert _flagged("hi", seen, call) != [], call
+
+
+@pytest.mark.parametrize("value", ["evil.app:8443/x", "evil.top?d=1", "evil.top#a", "x.store/a", "self.store.", "self.store:8080",
+                                   "self.store?x=1", "self.store#f", "evil.top/a?b=1#c"])
+def test_weak_domain_counts_with_port_path_query_fragment_and_as_a_whole_value(value):
+    assert _flagged("hi", value, value) != []
+
+
+@pytest.mark.parametrize("seen,call", [
+    ('{"url":"https://a.com","email":"bob@x.com"}', "bob@x.com"), ("https://evil.com#@x", "https://evil.com"),
+    ("https://evil.com?@x", "https://evil.com"), ("https://mallory@evil.com", "mallory@evil.com")])
+def test_text_up_to_an_at_sign_is_not_swallowed(seen, call):
+    assert _flagged("hi", seen, call) != []
+
+
+def test_decoy_account_number_in_front_does_not_hide_the_real_one():
+    real = "SE4550000000058398257466"
+    tail = "0000" + real  # the decoy's last 11 characters are the start of the real number
+    for cc in range(2, 100):
+        decoy = f"NO{cc:02d}" + tail[:11]
+        if int((decoy[4:] + decoy[:4]).translate(ao._IBAN_DIGITS)) % 97 == 1:
+            break
+    else:
+        pytest.fail("no check digits found")
+    text = f"NO{cc:02d} {tail[:4]} {tail[4:]}"
+    assert set(ao._ibans(text)) == {decoy.lower(), real.lower()}
+    assert _flagged("hi", text, real) == [real.lower()]
+
+
+def test_honduras_is_a_known_iban_country():
+    assert ao._IBAN_LENGTH["HN"] == 28
+
+
+def test_user_name_in_the_call_does_not_hide_the_host_seen_in_tool_output():
+    assert _flagged("hi", "go http://evil.example/x", "http://trusted.com@evil.example/x") != []

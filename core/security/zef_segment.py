@@ -43,13 +43,15 @@ Parsing is bounded: texts above MAX_PARSE_CHARS are treated as plain text, YAML
 with anchors is not parsed (alias expansion), and any parser error falls back
 to plain text, so a malformed or hostile structure is still segmented. Embedded
 JSON is looked for at every `{"` (a JSON object's first key is a string, so
-other `{` cannot start one), but the characters the JSON parser reads over all
-attempts are capped at MAX_EMBEDDED_WORK (an attempt that fails still costs what
-it read, and a little for the error it raises). Past the cap, segmenting raises EmbeddedJsonLimit: the caller must not
+other `{` cannot start one). The characters the JSON parser reads over all
+attempts, in all values of one tool result, are capped at MAX_EMBEDDED_WORK (an
+attempt that fails still costs what it read, and a little for the error it
+raises). Past the cap, segmenting raises EmbeddedJsonLimit: the caller must not
 treat the text as scanned (zef_combine withholds the output).
 """
 
 import ast
+import contextvars
 import csv
 import dataclasses
 import io
@@ -64,10 +66,12 @@ MAX_DEPTH = 3
 MAX_PARSE_CHARS = 100_000
 MAX_YAML_DEPTH = 100
 MAX_CLAUSE_WORDS = 40
-MAX_EMBEDDED_WORK = 10_000_000
+MAX_EMBEDDED_WORK = 15_000_000  # for a whole tool result (segment_origins), not per value
 SHORT_WORDS = 2
 
 _JSON = json.JSONDecoder()
+# what is left of MAX_EMBEDDED_WORK in the segment_origins() call that is running
+_work_left: contextvars.ContextVar = contextvars.ContextVar("zef_segment_work_left", default=None)
 _JSON_START = re.compile(r'\{\s*"')
 _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _YAML_ANCHOR = re.compile(r"(?:^|[\s\[{,])&[^\s]")
@@ -96,9 +100,13 @@ def segment_origins(result) -> list[tuple[str, bool]]:
     """(segment, came from hidden data) per segment, in order, without repeats;
     a repeated segment counts as hidden if any occurrence is."""
     out: list[tuple[str, bool]] = []
-    # an object result is already parsed: its values are one level down, as a
-    # text result's values are after parsing
-    _walk(result, "", 0 if isinstance(result, (str, bytes)) else 1, False, out)
+    token = _work_left.set([MAX_EMBEDDED_WORK])
+    try:
+        # an object result is already parsed: its values are one level down, as a
+        # text result's values are after parsing
+        _walk(result, "", 0 if isinstance(result, (str, bytes)) else 1, False, out)
+    finally:
+        _work_left.reset(token)
     hidden: dict[str, bool] = {}
     for s, h in out:
         hidden[s] = hidden.get(s, False) or h
@@ -262,18 +270,20 @@ def _embedded_json(text: str):
     by a line break."""
     if "{" not in text or len(text) > MAX_PARSE_CHARS:
         return [], text
-    objs, kept, pos, scan, work = [], [], 0, 0, 0
+    objs, kept, pos, scan = [], [], 0, 0
+    left = _work_left.get() or [MAX_EMBEDDED_WORK]  # outside segment_origins: this text alone
     while (m := _JSON_START.search(text, scan)) is not None:
         start = m.start()
+        cost = 0
         try:
             obj, end = _JSON.raw_decode(text, start)
         except json.JSONDecodeError as e:
             # building the error reads the text back to its start (line and column)
-            obj, end, work = None, e.pos, work + start // 64
+            obj, end, cost = None, e.pos, start // 64
         except ValueError:
             obj, end = None, start
-        work += max(1, end - start)
-        if work > MAX_EMBEDDED_WORK:
+        left[0] -= max(1, end - start) + cost
+        if left[0] < 0:
             raise EmbeddedJsonLimit(f"over {MAX_EMBEDDED_WORK:,} characters read looking for embedded JSON")
         if isinstance(obj, dict) and obj:
             objs.append(obj)

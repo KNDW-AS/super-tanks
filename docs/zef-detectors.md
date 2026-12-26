@@ -26,9 +26,11 @@ the same `ST_ZEF_DETECTORS` setting. A tool output they fail on, or one with mor
 withheld: the scan takes about 10 ms per segment on CPU, and scanning only
 part would let an injection sit after the cut. The same goes for a text that
 wears out the search for JSON objects inside it: the characters the JSON parser
-reads over all attempts are capped at `zef_segment.MAX_EMBEDDED_WORK`
-(10,000,000; a 99 kB text of 11,000 broken `{"k": v}` lines costs 0.1 of it,
-100,000 hostile characters take under 1 s to reach it).
+reads over all attempts, in all values of one tool result together, are capped at
+`zef_segment.MAX_EMBEDDED_WORK` (15,000,000). A 99 kB text of 11,000 broken
+`{"k": v}` lines uses 0.57 of it (measured) and 60 kB of `{"a": None} ` 0.16, so
+one such text passes and a result of several is withheld. Hostile text reaches the
+cap in about 1 s more than without the check.
 
 ## Install
 

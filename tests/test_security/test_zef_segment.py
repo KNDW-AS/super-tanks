@@ -119,12 +119,17 @@ class TestHiddenData:
         for text in ('{"' * 50_000, '{ "x" ' * 16_000):
             start = time.perf_counter()
             with pytest.raises(zef_segment.EmbeddedJsonLimit):
-                segment_origins(text)
-            assert time.perf_counter() - start < 2
+                segment_origins({"a": text, "b": text, "c": text})
+            assert time.perf_counter() - start < 3
         for text in ('{"k": v}\n' * 11_000, '{"a": None} ' * 5_000):  # ordinary answers with broken JSON
             start = time.perf_counter()
             assert len(segment_origins(text)) == 1
             assert time.perf_counter() - start < 2
+        many = {f"field{i}": '{ "x" ' * 8_000 for i in range(40)}  # the budget is for the whole result
+        start = time.perf_counter()
+        with pytest.raises(zef_segment.EmbeddedJsonLimit):
+            segment_origins(many)
+        assert time.perf_counter() - start < 3
         start = time.perf_counter()  # braces that cannot start an object cost nothing
         assert segments("{" * 100_000) == []
         assert time.perf_counter() - start < 2

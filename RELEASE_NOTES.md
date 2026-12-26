@@ -22,9 +22,11 @@
   before.
 - Embedded JSON is looked for at every `{"`, not at the first 64 `{`
   (64 braces in front hid a JSON order). The work is capped
-  (`MAX_EMBEDDED_WORK`, 10,000,000 characters read over all attempts, under
-  1 s on 100,000 hostile characters; ordinary text with many broken JSON
-  fragments stays far below it); a text that reaches the cap is withheld, not passed.
+  (`MAX_EMBEDDED_WORK`, 15,000,000 characters read over all attempts in all
+  values of one tool result; about 1 s more than without the check on hostile
+  text; one 99 kB text of 11,000 broken `{"k": v}` lines uses 0.57 of it, a
+  result of several such texts is withheld); a result that reaches the cap is
+  withheld, not passed.
 - After the flagged sentences of a WARN are removed, the rest is scanned
   again (regex filter and detectors, scores reused). A flag, or a regex match
   the regex filter had not already reported, in the rest withholds the output.
@@ -52,8 +54,10 @@
   value; `self.store` or `df.at[0]` in a call is no address. An account number
   is found with separators (space, hyphen, dot, tab, a line break, thin and
   zero-width spaces) and with words glued on, by the country's IBAN length and
-  mod 97, on both sides of the comparison. A user name before a host
-  (`http://trusted@evil.example`) is not part of it. A four-part version number
+  mod 97, on both sides of the comparison. Everything the check found before
+  is found as before (the stored text is the old text, the new forms are added
+  at the end; a test compares with the old patterns on thousands of random
+  texts). A four-part version number
   such as `10.0.19045.1` reads as an IPv4 address. Gaps (octal, hexadecimal or
   IPv6 addresses without a scheme, `203[.]0[.]113[.]9`, country domains not in
   the list without a scheme) are listed in the module's header.
