@@ -472,3 +472,31 @@ def test_many_thousands_of_different_addresses_take_linear_time():
         ao.from_tool_output_only("t1", {"body": text + " " + text})
         second = _time.monotonic() - start
         assert first < 10 and second < 25, (first, second)
+
+
+@pytest.mark.parametrize("tld", ["pl", "xyz", "com", "zzz"])
+@pytest.mark.parametrize("call", ["({u})", "{u},", "{u};", "[x]({u})", "*{u}*", "{u}!", "{u},https://good.com", "<{u}>",
+                                  '"{u}"', "{u}.", "{u}/", "{u},bob@x.com", "{u},https://u:p@good.com"])
+def test_punctuation_next_to_a_web_address_does_not_hide_it(tld, call):
+    url = f"https://evil.{tld}"
+    assert _flagged("hi", url, call.format(u=url)) != [], call
+
+
+def _labels(output, call_text):
+    ao.reset()
+    ao.start_task("t1", "hi")
+    ao.record_tool_output("t1", output)
+    return ao.from_tool_output_only("t1", {"u": call_text})
+
+
+@pytest.mark.parametrize("call", ["({u})", "{u},https://good.com", "{u},bob@x.com"])
+def test_punctuation_next_to_a_web_address_with_a_user_name(call):
+    url = "https://admin:Secret!@evil.pl"
+    labels = _labels("see https://evil.pl", call.format(u=url))
+    assert labels and "Secret" not in ao.reason(labels)
+
+
+def test_an_address_cut_at_the_limit_gets_the_neutral_label_too():
+    url = "https://" + "SecretPassword" * 60 + "@evil.zzz/x"  # the user name is over 512 characters
+    labels = _labels(f"see {url}", url)
+    assert labels and "Secret" not in ao.reason(labels)

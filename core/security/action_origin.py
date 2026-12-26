@@ -39,6 +39,12 @@ Known gaps (the check asks about too little in these cases):
     a comma, a slash, a pipe, a soft hyphen, entities);
   - a new path on a host that came only from tool output (the check compares whole
     addresses), a host that is a subdomain of one seen, IPv6, and hosts without a dot;
+  - weak domains in running text: "evil.top/1", "evil.shop/2024", "evil.top/" and
+    "evil.top:8" are not read as addresses (a numeric path may be a division, a one-digit
+    port a ratio);
+  - what a label may still show: a password in "user:pw@host" without a scheme or in
+    "pw@host", one with a raw "/", "?" or "#" in it, and keys in a path or query (as in
+    bf05acb); only an address with a scheme and a user name gets the neutral label;
   - weak domains: "docs.at#anchor" in code reads as an address (this.store?.items
     and a.to/2 do not; evil.top#x does);
   - record_tool_output runs in the caller's thread, in the gateway's event loop;
@@ -119,7 +125,8 @@ _MORE = re.compile(
     re.IGNORECASE)
 _WHOLE = re.compile(rf"{_HOST}\.(?:{_STRONG}|{_WEAK})\.?(?::\d{{1,5}})?(?:[/?#]\S{{0,200}})?", re.IGNORECASE)
 # an address with a user name in it, of any scheme: from its scheme to the end of its text
-_URL_USER = re.compile(rf"(?<![\w+.-])[a-z][a-z0-9+.-]{{0,20}}://(?={_AUTH_CHAR}{{0,512}}@)[^\s\"'<>]*", re.IGNORECASE)
+# (an authority cut at the limit counts as having one: what is cut may hold a password)
+_URL_USER = re.compile(rf"(?<![\w+.-])[a-z][a-z0-9+.-]{{0,20}}://(?:(?={_AUTH_CHAR}{{0,512}}@)|(?={_AUTH_CHAR}{{513}}))[^\s\"'<>]*", re.IGNORECASE)
 _AUTHORITY = re.compile(rf"^(https?://)({_AUTH_CHAR}{{0,512}})", re.IGNORECASE)
 # _MORE finds nothing in a text without one of these (a quick look first: most text has none)
 _MORE_HINT = re.compile(rf"https?://|\.(?:{_STRONG}|{_WEAK})\b|\d\.\d", re.IGNORECASE)
@@ -281,6 +288,21 @@ def _without_userinfo(url: str) -> str:
     return m.group(1) + m.group(2)[m.group(2).rindex("@") + 1:] + url[m.end():]
 
 
+_HOST_PORT = re.compile(r"[\w.-]+(?::\d{1,5})?")
+
+
+def _cuts(url: str) -> Iterator[str]:
+    """The host of a web address cut at the first character that cannot be in a host name
+    or port, for "(https://evil.pl)", "https://evil.pl," or "https://evil.pl!": from the
+    start of the authority and after each "@" (a comma may end the address, then another begins)."""
+    m = _AUTHORITY.match(url)
+    if m:
+        authority = m.group(2)
+        for part in dict.fromkeys([authority, *authority.split("@")[1:]]):
+            if (cut := _HOST_PORT.match(part)) and cut.group() != part:
+                yield cut.group()
+
+
 def _found_more(text: str) -> Iterator[Tuple[int, int, str]]:
     """(start, end, identifier) the check has found since bf05acb, besides those of _found.
     A weak domain that does not count is skipped and the search goes on right
@@ -293,6 +315,8 @@ def _found_more(text: str) -> Iterator[Tuple[int, int, str]]:
             bare = _without_userinfo(m.group())  # http://trusted.com@evil.com/x: and evil.com/x
             if bare != m.group():
                 yield m.start(), m.end(), bare
+            for cut in _cuts(m.group()):  # (https://evil.pl) and https://evil.pl, : evil.pl
+                yield m.start(), m.end(), cut
         else:
             pos = m.end("domain")
             if m.group("weak") and not (m.group("domain")[:4].lower() == "www." or _WEAK_OK.match(text, m.end("domain"))):

@@ -57,11 +57,17 @@
   zero-width spaces) and with words glued on, by the country's IBAN length and
   mod 97, on both sides of the comparison. A credential argument shows only its
   name in the reason, also for what is inside it, and an identifier that
-  overlaps a web address with a user name in it (any scheme) is shown as
-  "an address with a user name in argument ...". The authority of an http(s)
+  overlaps a web address with a scheme and a user name in it (any scheme; one
+  cut at 512 characters counts) is shown as "an address with a user name in
+  argument ...". Not covered, as in the old check: a password in `user:pw@host`
+  without a scheme or in `pw@host`, with a raw `/`, `?` or `#` in it, and keys in
+  a path or query. An http(s) address followed by punctuation (`(https://evil.pl)`,
+  `https://evil.pl,`) is read as its host. The authority of an http(s)
   address is everything up to the first `/ ? # \`, blank, quote or angle
   bracket (up to 512 characters; a longer one is cut there and still found);
-  the host is what follows the last `@`. Everything the check found before
+  the host is what follows the last `@`. The check is 1 to 2.4 times slower than
+  before on small requests and up to about 6 times on 1 MB with 20,000 addresses
+  (reviewer's measurements). Everything the check found before
   is found as before (the stored text is the old text, the new forms are added
   at the end; a test compares with the old patterns on thousands of random
   texts). A four-part version number
