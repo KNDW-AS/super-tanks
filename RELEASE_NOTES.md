@@ -55,14 +55,13 @@
   value; `self.store` or `df.at[0]` in a call is no address. An account number
   is found with separators (space, hyphen, dot, tab, a line break, thin and
   zero-width spaces) and with words glued on, by the country's IBAN length and
-  mod 97, on both sides of the comparison. The host of a web address or IPv4
-  address (no user name, port, path, query or fragment) is also checked, at host
-  boundaries, so a new path on a host that came only from tool output asks; this
-  is a new question when an agent follows a link on a host the tool output
-  showed and the user did not name (in a small trial of five typical cases, one
-  such case asked that did not before; a host the user named never asks).
-  A credential argument shows only its name in the reason, also for what is
-  inside it, and a web address shows no user name or password. Everything the check found before
+  mod 97, on both sides of the comparison. A credential argument shows only its
+  name in the reason, also for what is inside it, and an identifier that
+  overlaps a web address with a user name in it (any scheme) is shown as
+  "an address with a user name in argument ...". The authority of an http(s)
+  address is everything up to the first `/ ? # \`, blank, quote or angle
+  bracket (up to 512 characters; a longer one is cut there and still found);
+  the host is what follows the last `@`. Everything the check found before
   is found as before (the stored text is the old text, the new forms are added
   at the end; a test compares with the old patterns on thousands of random
   texts). A four-part version number

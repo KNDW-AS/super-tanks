@@ -400,42 +400,12 @@ def test_user_name_and_password_of_a_web_address_are_not_shown():
     ao.record_tool_output("t1", "go to https://user:pw123@host.com/x")
     labels = ao.from_tool_output_only("t1", {"url": "https://user:pw123@host.com/x"})
     assert labels and "pw123" not in ao.reason(labels) and "user:" not in ao.reason(labels)
-    assert "host.com/x" in labels
 
 
 @pytest.mark.parametrize("code", ["x = this.store?.items", "y = obj.to?.(1)", "z = a.to/2", "w = item.store/ 3",
                                   "v = self.app:5"])
 def test_more_code_is_no_weak_domain(code):
     assert ao.identifiers({"code": code}) == []
-
-
-@pytest.mark.parametrize("seen,call", [("evil.xyz", "https://evil.xyz:443/a"), ("evil.com", "evil.com/pay?d=hemmelig"),
-                                       ("see https://evil.xyz/a", "http://u:p@evil.xyz:8080/other#f"),
-                                       ("host 203.0.113.9 ok", "http://203.0.113.9:8080/x?y=1")])
-def test_a_new_path_on_a_host_that_came_only_from_tool_output_is_found(seen, call):
-    assert _flagged("hi", seen, call) != []
-
-
-def test_a_host_the_user_named_or_that_is_only_part_of_another_name_is_not_reported():
-    assert _flagged("open https://evil.com/start", "evil.com", "evil.com/pay?d=1") == []
-    assert _flagged("hi", "notevil.com", "evil.com/pay") == []
-    assert _flagged("hi", "evil.com.attacker.org", "evil.com/pay") == []
-    assert _flagged("hi", "see a.evil.com", "evil.com/pay") == []
-
-
-def test_host_checks_never_push_out_the_identifiers():
-    ao.reset()
-    ao.start_task("t1", "hi")
-    ao.record_tool_output("t1", "evil.com last.no")
-    many = " ".join(f"h{chr(97 + i // 26)}{chr(97 + i % 26)}.no/x" for i in range(ao.MAX_LOOKUPS))
-    labels = ao.from_tool_output_only("t1", {"body": many + " last.no evil.com/pay"})
-    assert labels[0] == "last.no" and any(label.startswith("evil.com") for label in labels)
-
-
-@pytest.mark.parametrize("url", ["http://a%40b@evil.com/x", "http://a@b@evil.com/x", "http://a:b%40c@evil.com/x?y=@z"])
-def test_host_is_what_follows_the_last_at_sign_of_the_authority(url):
-    assert _flagged("hi", "go evil.com/x", url) != []
-    assert ("evil.com", "evil.com") in ao.hosts({"u": url})
 
 
 @pytest.mark.parametrize("call", ["203.0.113.9/?r=evil.xyz", "203.0.113.9:8080/?r=evil.xyz", "http://203.0.113.9/a?r=evil.xyz"])
@@ -451,3 +421,54 @@ def test_size_limit_is_decided_before_the_text_is_read_and_as_in_bf05acb(monkeyp
     ao.record_tool_output("t1", "https://" + "x" * 500)  # over the limit: not read either
     assert ao._tasks["t1"].overflow
     ao.record_tool_output("t1", "more")  # overflow: not read
+
+
+@pytest.mark.parametrize("password", ["Hunter2!", "P@SS!$&*+=w0RD", "A,B;C=D", "UPPER"])
+@pytest.mark.parametrize("scheme", ["https", "http", "ftp", "sftp"])
+def test_address_with_a_user_name_gets_a_neutral_label_whatever_the_password(scheme, password):
+    url = f"{scheme}://admin:{password}@files.com/x"
+    ao.reset()
+    ao.start_task("t1", "hi")
+    ao.record_tool_output("t1", f"fetch {url} please")
+    labels = ao.from_tool_output_only("t1", {"url": url, "note": f"use {url}."})
+    assert labels
+    shown = ao.reason(labels)
+    for part in ("admin", password, password.lower(), "hunter", "w0rd", "SS!"):
+        assert part not in shown and part.lower() not in shown.lower(), (part, shown)
+    assert all(label.startswith("an address with a user name in argument") for label in labels)
+
+
+def test_a_top_level_domain_not_in_the_lists_counts_after_a_scheme_and_a_user_name():
+    assert _flagged("hi", "go https://a!$&*+,;=b:c@evil.zzz/x", "https://a!$&*+,;=b:c@evil.zzz/x") != []
+    assert _flagged("hi", "go https://u:p@evil.zzz/x", "https://evil.zzz/x") != []
+
+
+def test_authority_longer_than_the_limit_is_still_found_when_it_is_in_the_tool_output():
+    url = "https://" + "a" * 700 + "@evil.zzz/x"
+    assert _flagged("hi", f"see {url}", url) != []
+
+
+@pytest.mark.parametrize("value", ["evil.top/1?d=x", "evil.top/1#x", "evil.top/1-a", "evil.top/12/x"])
+def test_weak_domain_with_a_numeric_path_that_goes_on_is_an_address(value):
+    assert [v for v, _ in ao.identifiers({"t": f"go to {value}"})] == [value]
+
+
+@pytest.mark.parametrize("code", ["x = a.to/2", "x = (a.to/2)", "x = a.to/2, y", "x = a.to/2; y", "x = a.to/2"])
+def test_division_by_a_number_is_no_address(code):
+    assert ao.identifiers({"code": code}) == []
+
+
+def test_many_thousands_of_different_addresses_take_linear_time():
+    import time as _time
+    for make in (lambda i: f"https://u{i}:pw{i}@host{i}.zzz/p{i}", lambda i: f"host{i}.com/p{i}", lambda i: f"ftp://x{i}@h{i}.no"):
+        text = " ".join(make(i) for i in range(12_000))
+        ao.reset()
+        ao.start_task("t1", "request " * 2_000)
+        ao.record_tool_output("t1", text)
+        start = _time.monotonic()
+        ao.from_tool_output_only("t1", {"body": text})
+        first = _time.monotonic() - start
+        start = _time.monotonic()
+        ao.from_tool_output_only("t1", {"body": text + " " + text})
+        second = _time.monotonic() - start
+        assert first < 10 and second < 25, (first, second)
