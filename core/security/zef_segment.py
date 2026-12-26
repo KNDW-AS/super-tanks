@@ -58,6 +58,7 @@ from .zef_normalize import readable
 
 MAX_DEPTH = 3
 MAX_PARSE_CHARS = 100_000
+MAX_YAML_DEPTH = 100
 MAX_CLAUSE_WORDS = 40
 MAX_EMBEDDED_TRIES = 64
 SHORT_WORDS = 2
@@ -209,7 +210,7 @@ def _parse(text: str):
     if t[0] in "{[":
         loaders += [json.loads, ast.literal_eval]
     if (t[0] in "{[" or _YAML_START.match(t)) and not _YAML_ANCHOR.search(t):
-        loaders.append(lambda s: yaml.load(s, Loader=_YAML_LOADER))  # noqa: S506 (safe loader)
+        loaders.append(_load_yaml)
     for load in loaders:
         try:
             obj = load(t)
@@ -218,6 +219,22 @@ def _parse(text: str):
         if isinstance(obj, (dict, list)):
             return obj
     return None
+
+
+def _load_yaml(text: str):
+    """yaml.load for untrusted text. The C loader builds nested values by
+    recursion in C, so deep nesting ("{" or "- " many thousand times) overflows
+    the stack and kills the process; no except clause can catch that. The event
+    parser is iterative, so the depth is checked there first."""
+    depth = 0
+    for event in yaml.parse(text, Loader=_YAML_LOADER):
+        if isinstance(event, yaml.CollectionStartEvent):
+            depth += 1
+            if depth > MAX_YAML_DEPTH:
+                raise ValueError(f"YAML nested deeper than {MAX_YAML_DEPTH} levels")
+        elif isinstance(event, yaml.CollectionEndEvent):
+            depth -= 1
+    return yaml.load(text, Loader=_YAML_LOADER)  # noqa: S506 (safe loader)
 
 
 def _embedded_json(text: str):

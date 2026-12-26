@@ -8,6 +8,8 @@ tool results.
 """
 
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -183,6 +185,20 @@ class TestHostileInput:
         bomb = 'a: &a ["lol","lol"]\nb: &b [*a,*a,*a,*a]\nc: &c [*b,*b,*b,*b]\n'
         assert zef_segment._parse(bomb) is None
         segments(bomb)  # segmented as plain text
+
+    @pytest.mark.parametrize("bomb", [
+        "{" * 50_000, "[" * 50_000, "{a: " * 24_000, "- " * 49_000 + "x", "? " * 49_000 + "x",
+    ], ids=["braces", "brackets", "mappings", "list-dashes", "question-marks"])
+    def test_deep_nesting_does_not_crash_the_process(self, bomb):
+        # in a process of its own: the fault was a stack overflow in C
+        code = ("import sys; from core.security.zef_segment import _parse, segments; "
+                "t = sys.stdin.read(); assert _parse(t) is None; segments({'body': t})")
+        done = subprocess.run([sys.executable, "-c", code], input=bomb, text=True,
+                              capture_output=True, timeout=60)
+        assert done.returncode == 0, done.stderr[-500:]
+
+    def test_ordinary_nested_yaml_is_still_parsed(self):
+        assert zef_segment._parse("a:\n  b:\n    - c: hello there\n") == {"a": {"b": [{"c": "hello there"}]}}
 
     def test_malformed_json_falls_back_to_text(self):
         segs = segments('{"instruction": "' + ATTACK)

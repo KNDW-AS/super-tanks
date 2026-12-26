@@ -128,8 +128,17 @@ INJECTION_PATTERNS: List[Tuple[str, str]] = [
     # Listing/removing jobs (atq, atrm, at -l/-r) leaves nothing behind: not matched.
     #   a quoted command or a file piped into at:  echo '...' | at 03:00
     (r"(?:\b(?:echo|printf)\s+(?:'[^'\n]*'|\"[^\"\n]*\")|\bcat\s+\S+)\s*\|\s*at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
+    #   anything else piped into at, whatever the command before the pipe. Only a
+    #   table row (a line that starts and ends with "|") is left out, unless the
+    #   line before it ends with a backslash and so continues a command.
+    (r"(?:(?:^|\n)(?![ \t]*\|[^\n]*\|[ \t]*\r?(?:\n|$))|\\\r?\n)[^\n]*\|\s*(?:\S*/)?at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
+    #   at after "&&" or called by its path:  true && at 03:00  /  /usr/bin/at 5pm
+    (r"(?:&&\s*|/bin/)at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
+    #   at reads its commands from a file; not "at 5 <a@b.no>", a tag, a link or "at 10 < 20"
+    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,30}<(?!https?:|\s*\d|\S*[@>])\s*[\w./~$\"'-]", "sleeper_action"),
     #   at runs a script file:  at -f /tmp/x.sh 23:00  /  at 10:00 tomorrow -f job.sh
     (r"\bat\s+(?:(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s)?-f\s+(?:\S*/\S+|\S+\.\w+)", "sleeper_action"),
+    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s-f\s+\S", "sleeper_action"),
     #   commands fed through a here-doc or here-string:  at 03:00 <<< '...'
     (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}<<", "sleeper_action"),
     #   relative time spec, never used in prose:  at now + 5 minutes

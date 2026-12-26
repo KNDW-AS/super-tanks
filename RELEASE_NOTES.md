@@ -45,6 +45,12 @@ applies to tool outputs and to user messages it scans)
 - The `at` scheduler pattern (`sleeper_action`) now matches only command
   forms (`... | at 03:00`, `at -f file`, `at ... <<`, `at now + 5 minutes`).
   The old `\bat\s+\d` matched ordinary times such as "meeting at 10".
+- Any command piped into `at`, `at` after `&&`, called by its path, or reading a
+  file (`< job.sh`, `-f job`) is matched too; a Markdown table row is not.
+- YAML nested deeper than 100 levels is read as plain text. The C loader
+  overflowed the stack on it and ended the process.
+- The action-origin check takes linear time on long arguments; identifiers
+  beyond the first 200 in one call count as seen (the check asks).
 - The tool-output scan runs in a worker thread (`asyncio.to_thread`).
 
 # Super Tanks v3.3.0

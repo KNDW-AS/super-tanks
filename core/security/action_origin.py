@@ -49,10 +49,13 @@ SWITCH = "ST_ACTION_ORIGIN"
 REASON_PREFIX = "action origin"
 MAX_TASKS = 1000            # oldest task is forgotten beyond this
 MAX_SEEN_CHARS = 2_000_000  # tool-output text kept per task
+MAX_LOOKUPS = 200           # identifiers looked up per call; any beyond count as seen
 
 _IBAN = r"\b[a-z]{2}\d{2}[a-z0-9]{10,30}\b"
-_EMAIL = r"[\w.+-]+@[\w-]+\.[\w.-]*\w"
-_WEB = (r"(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)*"
+# The repeats before "@" and before the top-level domain are bounded (the DNS and
+# e-mail limits for one part): unbounded, a long run of letters takes quadratic time.
+_EMAIL = r"[\w.+-]{1,64}@[\w-]+\.[\w.-]*\w"
+_WEB = (r"(?:https?://)?(?:www\.)?[\w-]{1,63}(?:\.[\w-]{1,63}){0,10}"
         r"\.(?:com|org|net|io|no|de|uk|eu|se|dk|fi|info|biz|gov|edu)\b[\w/.%?=&-]*")
 _IDENT = re.compile(f"{_IBAN}|{_EMAIL}|{_WEB}", re.IGNORECASE)
 _CREDENTIAL_ARG = re.compile(r"pass(?:word|phrase)?|secret|token|api_?key", re.IGNORECASE)
@@ -133,15 +136,15 @@ def identifiers(params: Any) -> List[Tuple[str, str]]:
     """Outside identifiers in a call's arguments as (normalised value,
     label), in order. The label is the value itself, except for a
     credential, which is named by its argument and never shown."""
-    out: List[Tuple[str, str]] = []
+    out: dict[str, str] = {}
     for key, text in _strings(params):
         found = [(v, v) for v in map(_norm_value, (m.group(0) for m in _IDENT.finditer(text)))]
         if _CREDENTIAL_ARG.search(key) and text.strip():
             found.append((_norm_value(text), f"the value of argument '{key}'"))
         for value, label in found:
-            if value and all(value != v for v, _ in out):
-                out.append((value, label))
-    return out
+            if value:
+                out.setdefault(value, label)
+    return list(out.items())
 
 
 def from_tool_output_only(conversation_id: Optional[str], params: Any) -> Optional[List[str]]:
@@ -158,7 +161,8 @@ def from_tool_output_only(conversation_id: Optional[str], params: Any) -> Option
             return None
         found = [(v, label) for v, label in identifiers(params) if v not in task.request]
         if not task.overflow:
-            found = [(v, label) for v, label in found if any(v in s for s in task.seen)]
+            found = [(v, label) for i, (v, label) in enumerate(found)
+                     if i >= MAX_LOOKUPS or any(v in s for s in task.seen)]
         return [label for _, label in found]
 
 
