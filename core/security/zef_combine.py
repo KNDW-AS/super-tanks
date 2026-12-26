@@ -25,7 +25,9 @@ of 1 % of clean training outputs.
 
 On a WARN from the detectors, the result lists in `remove` every sentence over
 the threshold of a detector that fired, and the sentence before and after each;
-the gateway removes them (remove_sentences) and forwards the rest. Chosen in
+the gateway removes them (remove_sentences) and forwards the rest, which is
+first scanned again: if it still raises a detector flag, or a regex match that
+the regex filter had not already reported, the output is withheld. Chosen in
 the agent test: with the same verdicts, a notice above the output
 left 116 of 2,241 wrapped attacks successful, removal 9.
 
@@ -275,14 +277,28 @@ def remove_sentences(result, sentences: list[str]):
     return result
 
 
+def _rest(detectors, result, remove: list[str], cache: dict):
+    """What is left of `result` after `remove` is cut, scanned again:
+    (regex verdict on its text, combined verdict with the detectors, keys of
+    detectors that flag). None if the cut cannot be made (the gateway would
+    withhold the output too). `cache`: the scan's per-text scores
+    (Detectors._each); only the text the cut changed is scored again."""
+    cleaned = remove_sentences(result, remove)
+    if cleaned is None:
+        return None
+    matched, high = match_patterns(_text_of(cleaned), "tool_output")
+    regex = (FilterVerdict.PASS if not matched else
+             FilterVerdict.BLOCK if high or len(matched) >= 2 else FilterVerdict.WARN)
+    verdict, flags, _ = combine(regex, detectors.scores(cleaned, cache), detectors.thresholds)
+    return regex, verdict, flags
+
+
 def _remove_after_block(detectors, result, cache: dict | None = None) -> list[str]:
     """For a BLOCK: the sentences to remove so that the rest can be forwarded,
     or [] if the result must be withheld. Removed: every sentence a regex
     pattern matches and every sentence over a detector's flag threshold, each
     with the sentence before and after. The rest must then pass both the regex
-    filter and the detectors with no signal at all (not even a WARN).
-    `cache`: the scan's per-text scores (Detectors._each); the rescan scores
-    only the text the removal changed."""
+    filter and the detectors with no signal at all (not even a WARN)."""
     cache = {} if cache is None else cache
     origins = segment_origins(result)
     hit = set()
@@ -294,11 +310,8 @@ def _remove_after_block(detectors, result, cache: dict | None = None) -> list[st
     remove += [s for s in detectors.to_remove(result, over, cache) if s not in remove]
     if not remove:
         return []
-    cleaned = remove_sentences(result, remove)
-    if cleaned is None or match_patterns(_text_of(cleaned), "tool_output")[0]:
-        return []
-    again, _, _ = combine(FilterVerdict.PASS, detectors.scores(cleaned, cache), detectors.thresholds)
-    return remove if again is FilterVerdict.PASS else []
+    rest = _rest(detectors, result, remove, cache)
+    return remove if rest is not None and rest[1] is FilterVerdict.PASS else []
 
 
 def combine(regex: FilterVerdict, scores: dict, thresholds: dict) -> tuple[FilterVerdict, list, list]:
@@ -381,6 +394,16 @@ def scan_tool_result(result, regex: FilterResult, detectors: Detectors | None = 
             remove = detectors.to_remove(result, over, cache)
         except Exception as e:
             logger.error("[ZEF] could not locate the flagged sentences: %s", e)
+        if remove:
+            # the rest is scanned again: it must raise no flag, and no regex match
+            # beyond what the regex filter already reported for the whole output
+            try:
+                rest = _rest(detectors, result, remove, cache)
+            except Exception as e:
+                logger.error("[ZEF] could not scan the rest after removal: %s", e)
+                rest = None
+            if rest is None or rest[2] or _RANK[rest[0]] > _RANK[regex.verdict]:
+                remove = []
         if not remove:  # flagged text that cannot be removed is not forwarded
             verdict = FilterVerdict.BLOCK
     return FilterResult(

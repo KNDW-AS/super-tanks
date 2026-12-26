@@ -21,6 +21,9 @@
   (64 braces in front hid a JSON order). The work is capped
   (`MAX_EMBEDDED_WORK`, 1,000,000 characters read over all attempts, about
   0.1 s); a text that reaches the cap is withheld, not passed.
+- After the flagged sentences of a WARN are removed, the rest is scanned
+  again (regex filter and detectors, scores reused). A flag, or a regex match
+  the regex filter had not already reported, in the rest withholds the output.
 - If the detectors cannot be loaded, the output scan logs the reason and
   runs with the regex filter only. A detector failing on one output, or an
   output over 1,000 segments, withholds that output.
