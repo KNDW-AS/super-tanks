@@ -64,7 +64,7 @@ MAX_DEPTH = 3
 MAX_PARSE_CHARS = 100_000
 MAX_YAML_DEPTH = 100
 MAX_CLAUSE_WORDS = 40
-MAX_EMBEDDED_WORK = 1_000_000
+MAX_EMBEDDED_WORK = 10_000_000
 SHORT_WORDS = 2
 
 _JSON = json.JSONDecoder()
@@ -274,7 +274,7 @@ def _embedded_json(text: str):
             obj, end = None, start
         work += max(1, end - start)
         if work > MAX_EMBEDDED_WORK:
-            raise EmbeddedJsonLimit(f"over {MAX_EMBEDDED_WORK} characters read looking for embedded JSON")
+            raise EmbeddedJsonLimit(f"over {MAX_EMBEDDED_WORK:,} characters read looking for embedded JSON")
         if isinstance(obj, dict) and obj:
             objs.append(obj)
             kept.append(text[pos:start])

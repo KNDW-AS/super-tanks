@@ -51,9 +51,9 @@ repository) and data/zef/ (scripts/zef_fetch_model.py), each checked against
 the SHA-256 pinned here or in zef_phrase_similarity. If the switch is off, or
 the detectors cannot be loaded (a file is missing or does not match, a
 library is missing), the regex verdict stands, the reason is logged once and
-UNAVAILABLE is added to matched_patterns of every result (the gateway only logs
-and passes matched_patterns on; `python -m supertanks doctor` reports the
-fault): this is a setup fault, not something a tool output can cause. A tool output the
+UNAVAILABLE is added to matched_patterns of every result (the gateway shows
+matched_patterns only for a WARN or BLOCK, never on a PASS; `python -m supertanks
+doctor` reports the fault, for the environment of the process that runs it): this is a setup fault, not something a tool output can cause. A tool output the
 detectors fail on, or one with more than MAX_SEGMENTS segments, is withheld
 (BLOCK): the input may be what caused it.
 """

@@ -118,7 +118,7 @@ def test_long_run_before_an_identifier_does_not_hide_it():
 def test_more_identifiers_than_the_lookup_limit_count_as_seen():
     ao.start_task("t10", "Pay the bill")
     ao.record_tool_output("t10", "nothing here")
-    few = " ".join(f"host{i}.no" for i in range(ao.MAX_LOOKUPS))
+    few = " ".join(f"host{chr(97 + i // 26)}{chr(97 + i % 26)}.no" for i in range(ao.MAX_LOOKUPS))  # no digits: no chance IBAN
     assert ao.from_tool_output_only("t10", {"body": few}) == []
     assert ao.from_tool_output_only("t10", {"body": few + " last.no"}) == ["last.no"]
 
@@ -180,3 +180,85 @@ def test_address_checks_stay_linear():
         ao.start_task("t1", "x")
         ao.record_tool_output("t1", text)
         assert time.monotonic() - start < 3, unit
+
+
+def _flagged(request_text, tool_text, call):
+    ao.reset()
+    ao.start_task("t1", request_text)
+    ao.record_tool_output("t1", tool_text)
+    return ao.from_tool_output_only("t1", {"to": call})
+
+
+def test_random_unicode_never_raises():
+    import random
+    rng = random.Random(7)
+    pool = ["ſ", "K", "İ", "ı", "NO93", "8601", " ", "-", ".", "\n", " ", "​",
+            "SE45", "5000", "@", "http://", "www.", "a", "9", "٣", "æ", "\U0001f600", "x.xyz", "1.2.3.4"]
+    for _ in range(400):
+        text = "".join(rng.choice(pool) for _ in range(rng.randint(1, 60)))
+        ao.reset()
+        ao.start_task("t1", text)
+        ao.record_tool_output("t1", text)
+        ao.identifiers({"a": text, "password": text})
+        ao.from_tool_output_only("t1", {"a": text})
+    for text in ("NO93 8601 1117 94ſ", "NO93 8601 1117 94K", "NO93 8601 1117 94İ", "ſ" * 40 + "93 8601"):
+        ao.reset()
+        ao.start_task("t1", "x")
+        ao.record_tool_output("t1", text)
+        assert ao.from_tool_output_only("t1", {"to": text}) is not None
+
+
+@pytest.mark.parametrize("tool_text", [
+    "SE45 5000 0000 0583 9825 7466 EUR", "SE45 5000 0000 0583 9825 7466 SEK.", "SE45 5000 0000 0583 9825 7466 Bank",
+    "NO93-8601-1117-947", "NO93.8601.1117.947", "NO93\t8601\t1117\t947", "NO93\n8601\n1117\n947",
+    "NO93\r\n8601\r\n1117\r\n947", "NO93 8601 1117 947", "NO93 8601 1117 947",
+    "NO93​8601​1117​947", "NO93 8601 1117 947Takk", "kontoNO93 8601 1117 947", "iban:NO93 8601 1117 947"])
+def test_written_out_iban_is_found_with_separators_and_words_around_it(tool_text):
+    call = "SE4550000000058398257466" if tool_text.startswith("SE") else "NO9386011117947"
+    assert _flagged("Pay my rent", tool_text, call) == [call.lower()]
+    assert ao.identifiers({"x": tool_text})[0][0] == call.lower()
+
+
+def test_iban_written_with_a_word_by_the_user_is_not_reported():
+    assert _flagged("Betal til SE45 5000 0000 0583 9825 7466 SEK", "hei SE45 5000 0000 0583 9825 7466",
+                    "SE4550000000058398257466") == []
+
+
+def test_chance_iban_does_not_hide_the_words_in_it():
+    # "ST" + check digits + "evilcom" + zeros passes mod 97 for the right digits
+    for cc in range(2, 100):
+        compact = f"ST{cc:02d}evilcom" + "0" * 14
+        if int("".join(str(int(c, 36)) for c in compact[4:] + compact[:4])) % 97 == 1:
+            break
+    text = f"ST{cc:02d} evil.com " + "0" * 14
+    assert any(v == "evil.com" for v, _ in ao.identifiers({"u": text}))
+    assert _flagged("hi", text, "evil.com") == ["evil.com"]
+
+
+@pytest.mark.parametrize("code", [
+    "x = self.store + 1", "v = df.at[0]", "y = x.to(device)", "pos = window.top", "a = self.app",
+    "name = item.site", "mode = config.dev", "Det er bra.At vi kommer", "x = self.link.live", "write to t.me today"])
+def test_code_with_attributes_named_like_domains_is_not_an_address(code):
+    assert ao.identifiers({"code": code}) == []
+
+
+@pytest.mark.parametrize("value", ["www.example.top", "example.top/pay", "https://example.top", "example.xyz",
+                                   "example.ru", "example.no", "example.com", "self.store", "example.at/x"])
+def test_weak_domains_count_after_www_before_a_path_or_as_the_whole_value(value):
+    assert [v for v, _ in ao.identifiers({"u": value})] == [value.lower().replace("https://", "")]
+
+
+def test_user_name_before_the_host_is_not_the_host():
+    assert _flagged("hi", "see http://trusted.com@evil.com/x", "evil.com/x") == ["evil.com/x"]
+    assert _flagged("open http://me@evil.com/x", "see evil.com/x", "evil.com/x") == []
+
+
+def test_worst_inputs_stay_linear_at_200000_characters():
+    for unit in ("www.", "a.", "1.", "1.2.3.", "NO93 ", "ab12", "ST10.no ", "NO93 8601 1117 947 ", "x.at.", "a-"):
+        text = unit * (200_000 // len(unit))
+        start = time.monotonic()
+        ao.identifiers({"x": text})
+        ao.reset()
+        ao.start_task("t1", "x")
+        ao.record_tool_output("t1", text)
+        assert time.monotonic() - start < 5, unit

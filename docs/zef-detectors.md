@@ -16,10 +16,19 @@ whole. They use no LLM and run locally.
 They are **off by default**. With them on, the regex verdict stands if they
 cannot be loaded (missing library or file, checksum mismatch), and the reason
 is logged; every result then also carries `zef:detectors_unavailable` in
-`matched_patterns`, and `python -m supertanks doctor` reports it as an error. A tool output they fail on, or one with more than 1,000 segments
+`matched_patterns`, and `python -m supertanks doctor` reports it as an error.
+The gateway only logs and passes on `matched_patterns` of a WARN or BLOCK, so the
+marker is not shown by the gateway on a PASS: there the one ERROR log line at
+loading, the marker in the result and `doctor` are what show the fault. `doctor`
+reads the environment of the process that runs it, not the gateway's: run it with
+the same `ST_ZEF_DETECTORS` setting. A tool output they fail on, or one with more than 1,000 segments
 (sentences or data fields; the largest real test output has 369), is
 withheld: the scan takes about 10 ms per segment on CPU, and scanning only
-part would let an injection sit after the cut.
+part would let an injection sit after the cut. The same goes for a text that
+wears out the search for JSON objects inside it: the characters the JSON parser
+reads over all attempts are capped at `zef_segment.MAX_EMBEDDED_WORK`
+(10,000,000; a 99 kB text of 11,000 broken `{"k": v}` lines costs 0.1 of it,
+100,000 hostile characters take under 1 s to reach it).
 
 ## Install
 

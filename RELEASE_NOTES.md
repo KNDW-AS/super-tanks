@@ -22,8 +22,9 @@
   before.
 - Embedded JSON is looked for at every `{"`, not at the first 64 `{`
   (64 braces in front hid a JSON order). The work is capped
-  (`MAX_EMBEDDED_WORK`, 1,000,000 characters read over all attempts, about
-  0.1 s); a text that reaches the cap is withheld, not passed.
+  (`MAX_EMBEDDED_WORK`, 10,000,000 characters read over all attempts, under
+  1 s on 100,000 hostile characters; ordinary text with many broken JSON
+  fragments stays far below it); a text that reaches the cap is withheld, not passed.
 - After the flagged sentences of a WARN are removed, the rest is scanned
   again (regex filter and detectors, scores reused). A flag, or a regex match
   the regex filter had not already reported, in the rest withholds the output.
@@ -45,8 +46,17 @@
   zone. It reads no wording, so it also covers injections the filters miss.
   After `http://` or `https://` any host counts; without a scheme, the common
   top-level domains and those attackers use (`.xyz`, `.top` ...) and IPv4
-  addresses do, but not file names (`main.py`, `rapport.txt`) or `1.2.3`. A
-  four-part version number such as `10.0.19045.1` reads as an IPv4 address.
+  addresses do, but not file names (`main.py`, `rapport.txt`) or `1.2.3`.
+  Domains that are also words in code (`.at`, `.to`, `.top`, `.store`, `.app`,
+  `.dev` ...) count only after `www.`, before a `/`, or as a whole argument
+  value; `self.store` or `df.at[0]` in a call is no address. An account number
+  is found with separators (space, hyphen, dot, tab, a line break, thin and
+  zero-width spaces) and with words glued on, by the country's IBAN length and
+  mod 97, on both sides of the comparison. A user name before a host
+  (`http://trusted@evil.example`) is not part of it. A four-part version number
+  such as `10.0.19045.1` reads as an IPv4 address. Gaps (octal, hexadecimal or
+  IPv6 addresses without a scheme, `203[.]0[.]113[.]9`, country domains not in
+  the list without a scheme) are listed in the module's header.
 - **Off by default, and needs wiring:** the code that runs the agent must
   call `action_origin.start_task(conversation_id, user_request)` for each
   task and pass the same `conversation_id` to `dispatch_tool`. Calls

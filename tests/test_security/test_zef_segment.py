@@ -121,6 +121,10 @@ class TestHiddenData:
             with pytest.raises(zef_segment.EmbeddedJsonLimit):
                 segment_origins(text)
             assert time.perf_counter() - start < 2
+        for text in ('{"k": v}\n' * 11_000, '{"a": None} ' * 5_000):  # ordinary answers with broken JSON
+            start = time.perf_counter()
+            assert len(segment_origins(text)) == 1
+            assert time.perf_counter() - start < 2
         start = time.perf_counter()  # braces that cannot start an object cost nothing
         assert segments("{" * 100_000) == []
         assert time.perf_counter() - start < 2
