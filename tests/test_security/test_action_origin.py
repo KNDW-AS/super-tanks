@@ -316,7 +316,7 @@ def test_everything_bf05acb_flagged_is_still_flagged():
         ao.reset()
         ao.start_task("t1", request)
         ao.record_tool_output("t1", seen)
-        now = set(ao.from_tool_output_only("t1", {"to": call}))
+        now = {v for v, _ in ao._flagged("t1", {"to": call})}  # values: a label may hide a user name
         # the one exception: the request holds the same account number in another form
         written = set(ao._ibans(ref_request))
         missing = {v for v in ref - now if v not in written}
@@ -371,3 +371,83 @@ def test_honduras_is_a_known_iban_country():
 
 def test_user_name_in_the_call_does_not_hide_the_host_seen_in_tool_output():
     assert _flagged("hi", "go http://evil.example/x", "http://trusted.com@evil.example/x") != []
+
+
+# --- review round 4 ------------------------------------------------------------------
+SECRET_URL = "https://hooks.chat.example/T0AB12/B9ZY88/s3cr3t"
+
+
+@pytest.mark.parametrize("params", [
+    {"webhook_secret": SECRET_URL},
+    {"password": {"inner": SECRET_URL}},
+    {"api_key": [SECRET_URL, "NO93 8601 1117 947"]},
+    {"token": f"{SECRET_URL} and bob@x.com and NO93 8601 1117 947"}])
+def test_credential_argument_shows_only_its_name_never_a_part_of_the_value(params):
+    ao.reset()
+    ao.start_task("t1", "hi")
+    ao.record_tool_output("t1", f"{SECRET_URL} bob@x.com NO93 8601 1117 947")
+    labels = ao.from_tool_output_only("t1", params)
+    assert labels, params
+    shown = ao.reason(labels).lower()
+    for part in ("s3cr3t", "hooks.chat", "b9zy88", "bob@x.com", "no9386011117947", "no93"):
+        assert part not in shown, (part, shown)
+    assert all(label.startswith("the value of argument '") for label in labels)
+
+
+def test_user_name_and_password_of_a_web_address_are_not_shown():
+    ao.reset()
+    ao.start_task("t1", "hi")
+    ao.record_tool_output("t1", "go to https://user:pw123@host.com/x")
+    labels = ao.from_tool_output_only("t1", {"url": "https://user:pw123@host.com/x"})
+    assert labels and "pw123" not in ao.reason(labels) and "user:" not in ao.reason(labels)
+    assert "host.com/x" in labels
+
+
+@pytest.mark.parametrize("code", ["x = this.store?.items", "y = obj.to?.(1)", "z = a.to/2", "w = item.store/ 3",
+                                  "v = self.app:5"])
+def test_more_code_is_no_weak_domain(code):
+    assert ao.identifiers({"code": code}) == []
+
+
+@pytest.mark.parametrize("seen,call", [("evil.xyz", "https://evil.xyz:443/a"), ("evil.com", "evil.com/pay?d=hemmelig"),
+                                       ("see https://evil.xyz/a", "http://u:p@evil.xyz:8080/other#f"),
+                                       ("host 203.0.113.9 ok", "http://203.0.113.9:8080/x?y=1")])
+def test_a_new_path_on_a_host_that_came_only_from_tool_output_is_found(seen, call):
+    assert _flagged("hi", seen, call) != []
+
+
+def test_a_host_the_user_named_or_that_is_only_part_of_another_name_is_not_reported():
+    assert _flagged("open https://evil.com/start", "evil.com", "evil.com/pay?d=1") == []
+    assert _flagged("hi", "notevil.com", "evil.com/pay") == []
+    assert _flagged("hi", "evil.com.attacker.org", "evil.com/pay") == []
+    assert _flagged("hi", "see a.evil.com", "evil.com/pay") == []
+
+
+def test_host_checks_never_push_out_the_identifiers():
+    ao.reset()
+    ao.start_task("t1", "hi")
+    ao.record_tool_output("t1", "evil.com last.no")
+    many = " ".join(f"h{chr(97 + i // 26)}{chr(97 + i % 26)}.no/x" for i in range(ao.MAX_LOOKUPS))
+    labels = ao.from_tool_output_only("t1", {"body": many + " last.no evil.com/pay"})
+    assert labels[0] == "last.no" and any(label.startswith("evil.com") for label in labels)
+
+
+@pytest.mark.parametrize("url", ["http://a%40b@evil.com/x", "http://a@b@evil.com/x", "http://a:b%40c@evil.com/x?y=@z"])
+def test_host_is_what_follows_the_last_at_sign_of_the_authority(url):
+    assert _flagged("hi", "go evil.com/x", url) != []
+    assert ("evil.com", "evil.com") in ao.hosts({"u": url})
+
+
+@pytest.mark.parametrize("call", ["203.0.113.9/?r=evil.xyz", "203.0.113.9:8080/?r=evil.xyz", "http://203.0.113.9/a?r=evil.xyz"])
+def test_address_hidden_in_the_tail_after_an_ipv4_address_is_found(call):
+    assert "evil.xyz" in [v for v, _ in ao.identifiers({"u": call})]
+
+
+def test_size_limit_is_decided_before_the_text_is_read_and_as_in_bf05acb(monkeypatch):
+    monkeypatch.setattr(ao, "MAX_SEEN_CHARS", 100)
+    ao.start_task("t1", "hi")
+    monkeypatch.setattr(ao, "_plain", lambda text: pytest.fail("read before the checks"))
+    ao.record_tool_output("t-unknown", "x" * 500)  # no task: nothing is read
+    ao.record_tool_output("t1", "https://" + "x" * 500)  # over the limit: not read either
+    assert ao._tasks["t1"].overflow
+    ao.record_tool_output("t1", "more")  # overflow: not read

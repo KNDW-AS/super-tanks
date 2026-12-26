@@ -37,7 +37,11 @@ Known gaps (the check asks about too little in these cases):
     DZ, IR, MA, SN, BF and others; found only written without separators), and a
     written-out one with other separators than those of _IBAN_GAP (four spaces,
     a comma, a slash, a pipe, a soft hyphen, entities);
-  - a call whose address has a longer path than the one in the tool output.
+  - weak domains: "docs.at#anchor" in code reads as an address (this.store?.items
+    and a.to/2 do not; evil.top#x does);
+  - record_tool_output runs in the caller's thread, in the gateway's event loop;
+    moving it to a worker thread would be an improvement, but could change the
+    order in which output is recorded, so it is left.
 Where it asks too much: a four-part version number or dotted number such as
 10.0.19045.1 or 1.234.56.78 reads as an IPv4 address and asks when it came only
 from tool output; a written-out account number is found by country length and
@@ -101,15 +105,20 @@ _TAIL = r"[\w/.%?=&#-]{0,200}"  # the path, as far as it is kept
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
 # a match starts at the start of a word, so a long run of letters is read once
 _MORE = re.compile(
-    rf"(?<![\w-])(?:https?://[\w.:@\[\]-]{{1,255}}{_TAIL}"
-    rf"|(?<![\w.])(?:{_OCTET}\.){{3}}{_OCTET}(?!\w|\.\d)(?::\d{{1,5}})?{_TAIL}"
+    rf"(?<![\w-])(?:https?://[\w.:@%\[\]-]{{1,255}}{_TAIL}"
+    rf"|(?<![\w.])(?P<ip>(?:{_OCTET}\.){{3}}{_OCTET}(?!\w|\.\d)(?::\d{{1,5}})?){_TAIL}"
     rf"|(?P<domain>(?:www\.)?{_HOST}\.(?:(?P<strong>{_STRONG})|(?P<weak>{_WEAK}))\b)(?P<tail>(?::\d{{1,5}})?{_TAIL}))",
     re.IGNORECASE)
 _WHOLE = re.compile(rf"{_HOST}\.(?:{_STRONG}|{_WEAK})\.?(?::\d{{1,5}})?(?:[/?#]\S{{0,200}})?", re.IGNORECASE)
-_USERINFO = re.compile(r"^(https?://)[\w.:-]{0,256}@", re.IGNORECASE)
+# the authority of a URL ends at the first "/", "?", "#", "\" or blank; the host is what
+# follows the last "@" in it (a user name may hold "%40" or "@")
+_URL_USER = re.compile(r"https?://([^/?#\\\s@]*(?:@[^/?#\\\s@]*)*)@", re.IGNORECASE)
+_AUTHORITY = re.compile(r"^(https?://)([^/?#\\\s]*)", re.IGNORECASE)
 # _MORE finds nothing in a text without one of these (a quick look first: most text has none)
 _MORE_HINT = re.compile(rf"https?://|\.(?:{_STRONG}|{_WEAK})\b|\d\.\d", re.IGNORECASE)
-_WEAK_OK = re.compile(r"[/?#]|:\d")
+# after a weak domain: a path ("/x", not a division "a.to/2" or "item.store/ 3"), a query
+# ("?d=1", not optional chaining "this.store?.items"), a fragment, or a port of two digits or more
+_WEAK_OK = re.compile(r"/(?!\s|\d+(?![\w/.]))|\?(?![.\s])|#|:\d\d")
 _CREDENTIAL_ARG = re.compile(r"pass(?:word|phrase)?|secret|token|api_?key", re.IGNORECASE)
 _SCHEME = re.compile(r"https?://", re.IGNORECASE)
 
@@ -132,11 +141,12 @@ _IBAN_DIGITS = {ord(c): str(int(c, 36)) for c in "abcdefghijklmnopqrstuvwxyzABCD
 
 
 class _Task:
-    __slots__ = ("request", "seen", "overflow")
+    __slots__ = ("request", "seen", "size", "overflow")
 
     def __init__(self, request: str):
         self.request = request
         self.seen: List[str] = []
+        self.size = 0  # characters kept in seen, as before the new forms were added
         self.overflow = False
 
 
@@ -175,12 +185,15 @@ def _plain(text: str) -> str:
     return _SCHEME.sub("", str(text)).lower()
 
 
-def _norm(text: str) -> str:
-    """The text as stored: with the scheme removed, in lower case, and, set apart
-    at the end, the compact form of each account number written out in it."""
-    plain = _plain(text)
+def _with_ibans(plain: str) -> str:
+    """The stored text: `plain` and, set apart at the end, the compact form of each
+    account number written out in it."""
     extra = list(_ibans(plain))
     return plain + "\n" + " ".join(extra) if extra else plain
+
+
+def _norm(text: str) -> str:
+    return _with_ibans(_plain(text))
 
 
 def _norm_value(value: str) -> str:
@@ -207,30 +220,33 @@ def record_tool_output(conversation_id: Optional[str], text: str) -> None:
     """Remember tool-output text the agent was shown in this task."""
     if not conversation_id or not text:
         return
-    norm = _norm(text)
     with _lock:
         task = _tasks.get(conversation_id)
         if task is None or task.overflow:
             return
-        size = sum(len(s) for s in task.seen) + len(text)
-        if size > MAX_SEEN_CHARS:
+        if task.size + len(text) > MAX_SEEN_CHARS:  # before the text is read: it may be huge
             task.overflow, task.seen = True, []
             logger.warning("[action_origin] task %s: tool output over %d chars; "
                            "identifiers not in the request now count as seen",
                            conversation_id, MAX_SEEN_CHARS)
             return
-        task.seen.append(norm)
+        plain = _plain(text)
+        task.seen.append(_with_ibans(plain))
+        task.size += len(plain)
 
 
-def _strings(value: Any, key: str = "") -> Iterator[Tuple[str, str]]:
+def _strings(value: Any, key: str = "", secret: bool = False) -> Iterator[Tuple[str, str, bool]]:
+    """(argument name, text, under a credential argument) for each string in a call's
+    arguments; a name is the innermost one, and `secret` is kept for what is inside."""
+    secret = secret or bool(_CREDENTIAL_ARG.search(key))
     if isinstance(value, str):
-        yield key, value
+        yield key, value, secret
     elif isinstance(value, dict):
         for k, v in value.items():
-            yield from _strings(v, str(k))
+            yield from _strings(v, str(k), secret)
     elif isinstance(value, (list, tuple)):
         for v in value:
-            yield from _strings(v, key)
+            yield from _strings(v, key, secret)
 
 
 def _found(text: str) -> Iterator[str]:
@@ -246,6 +262,25 @@ def _found(text: str) -> Iterator[str]:
         yield text[start:end]
 
 
+def _without_userinfo(url: str) -> str:
+    """The URL without "user:password@" in front of the host."""
+    m = _AUTHORITY.match(url)
+    if m is None or "@" not in m.group(2):
+        return url
+    return m.group(1) + m.group(2)[m.group(2).rindex("@") + 1:] + url[m.end():]
+
+
+def _host(identifier: str) -> str:
+    """The host of a web address found by _found or _found_more (no user name, port,
+    path, query or fragment), "" for anything else (an e-mail address, an account number)."""
+    m = _AUTHORITY.match(identifier)
+    authority = m.group(2) if m else re.split(r"[/?#\\\s]", identifier, maxsplit=1)[0]
+    if not m and "@" in authority:
+        return ""  # an e-mail address
+    host = re.sub(r":\d+$", "", authority.rsplit("@", 1)[-1]).lower().rstrip(".")
+    return host if "." in host and not host.startswith("[") else ""
+
+
 def _found_more(text: str) -> Iterator[str]:
     """Identifiers the check has found since bf05acb, besides those of _found.
     A weak domain that does not count is skipped and the search goes on right
@@ -253,39 +288,80 @@ def _found_more(text: str) -> Iterator[str]:
     pos = 0 if _MORE_HINT.search(text) else len(text)
     while (m := _MORE.search(text, pos)) is not None:
         if m.group("domain") is None:  # a URL: read its host again, it may be a domain of its own
-            pos = m.start() + 4 if m.group()[:4].lower() == "http" else m.end()
-            bare = _USERINFO.sub(r"\1", m.group())  # http://trusted.com@evil.com/x: and evil.com/x
+            # an IPv4 address: go on after the address and port, so what is in its path is read too
+            pos = m.start() + 4 if m.group()[:4].lower() == "http" else m.end("ip")
+            bare = _without_userinfo(m.group())  # http://trusted.com@evil.com/x: and evil.com/x
             if bare != m.group():
                 yield bare
         else:
             pos = m.end("domain")
-            if m.group("weak") and not (m.group("domain")[:4].lower() == "www." or _WEAK_OK.match(m.group("tail"))):
+            if m.group("weak") and not (m.group("domain")[:4].lower() == "www." or _WEAK_OK.match(text, m.end("domain"))):
                 continue
         yield m.group()
 
 
+def _raw_identifiers(text: str) -> Tuple[List[str], List[str]]:
+    """(what bf05acb found, what was added since) in a text, as written."""
+    return list(_found(text)), [*_found_more(text), *_ibans(text)]
+
+
 def identifiers(params: Any) -> List[Tuple[str, str]]:
     """Outside identifiers in a call's arguments as (normalised value,
-    label), in order. The label is the value itself, except for a
-    credential, which is named by its argument and never shown."""
+    label), in order. The label is the value itself, without a user name and
+    password in a web address; for what is in a credential argument, it is the
+    argument's name and never the value or a part of it."""
     out: dict[str, str] = {}
-    for key, text in _strings(params):
-        found = [(v, v) for v in map(_norm_value, _found(text))]  # what bf05acb found first
-        found += [(v, v) for v in map(_norm_value, [*_found_more(text), *_ibans(text)])]
+    for key, text, secret in _strings(params):
+        old, new = _raw_identifiers(text)
+        named = f"the value of argument '{key}'"
+        users = {t for m in _URL_USER.finditer(text) for t in re.findall(r"[\w.+-]+", m.group(1))}
+
+        def shown(r):  # no user name or password: not in front of the host, nor as an e-mail address in it
+            label = _norm_value(_without_userinfo(r))
+            return next((label[len(u) + 1:] for u in users if label.startswith(u + "@")), label)
+        found = [(_norm_value(r), named if secret else shown(r)) for r in old + new]
         if _WHOLE.fullmatch(text.strip()):
-            found.append((_norm_value(text),) * 2)
-        if _CREDENTIAL_ARG.search(key) and text.strip():
-            found.append((_norm_value(text), f"the value of argument '{key}'"))
+            found.append((_norm_value(text), named if secret else _norm_value(text)))
+        if secret and text.strip():
+            found.append((_norm_value(text), named))
         for value, label in found:
-            if value:
-                out.setdefault(value, label)
+            if value and (secret or value not in out):
+                out[value] = label
     return list(out.items())
+
+
+def hosts(params: Any) -> List[Tuple[str, str]]:
+    """The host of each web address and IPv4 address in a call's arguments (without
+    user name, port, path, query and fragment) as (host, label); the label is the
+    argument's name for what is in a credential argument."""
+    out: dict[str, str] = {}
+    for key, text, secret in _strings(params):
+        for r in sum(_raw_identifiers(text), []):
+            if host := _host(r):
+                if secret or host not in out:
+                    out[host] = f"the value of argument '{key}'" if secret else host
+    return list(out.items())
+
+
+def _has_host(host: str, text: str) -> bool:
+    """Whether the host is in the text as a host: not as the end of another name or
+    the start of a longer one (notevil.xyz, evil.xyz.attacker.com)."""
+    return re.search(rf"(?<![\w.-]){re.escape(host)}(?![\w-]|\.\w)", text) is not None
 
 
 def from_tool_output_only(conversation_id: Optional[str], params: Any) -> Optional[List[str]]:
     """Labels of this call's identifiers that appear in tool output seen
     during the task but not in the user's request. None if the task is not
-    registered (not checked); [] if nothing came only from tool output."""
+    registered (not checked); [] if nothing came only from tool output.
+    The host of a web address counts too, so a new path on a host that came only
+    from tool output is found (after the identifiers, so they are never pushed
+    out of the MAX_LOOKUPS)."""
+    flagged = _flagged(conversation_id, params)
+    return None if flagged is None else list(dict.fromkeys(label for _, label in flagged))
+
+
+def _flagged(conversation_id: Optional[str], params: Any) -> Optional[List[Tuple[str, str]]]:
+    """(value, label) of each identifier and host that came only from tool output."""
     if not conversation_id:
         return None
     with _lock:
@@ -298,7 +374,12 @@ def from_tool_output_only(conversation_id: Optional[str], params: Any) -> Option
         if not task.overflow:
             found = [(v, label) for i, (v, label) in enumerate(found)
                      if i >= MAX_LOOKUPS or any(v in s for s in task.seen)]
-        return [label for _, label in found]
+        for i, (host, label) in enumerate(hosts(params)):
+            if label in (l for _, l in found) or any(v.startswith(host) for v, _ in found) or _has_host(host, task.request):
+                continue
+            if task.overflow or i >= MAX_LOOKUPS or any(_has_host(host, s) for s in task.seen):
+                found.append((host, label))
+        return found
 
 
 def reason(labels: List[str]) -> str:

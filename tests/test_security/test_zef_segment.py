@@ -130,6 +130,11 @@ class TestHiddenData:
         with pytest.raises(zef_segment.EmbeddedJsonLimit):
             segment_origins(many)
         assert time.perf_counter() - start < 3
+        big = "9" * 4400  # an integer over 4,300 digits is a ValueError: charged for the rest of the text
+        start = time.perf_counter()
+        with pytest.raises(zef_segment.EmbeddedJsonLimit):
+            segment_origins({f"f{i}": ('{"a":' * 10 + big + "}" * 10 + " ") * 5 for i in range(40)})
+        assert time.perf_counter() - start < 3
         start = time.perf_counter()  # braces that cannot start an object cost nothing
         assert segments("{" * 100_000) == []
         assert time.perf_counter() - start < 2

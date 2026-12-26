@@ -30,7 +30,11 @@ reads over all attempts, in all values of one tool result together, are capped a
 `zef_segment.MAX_EMBEDDED_WORK` (15,000,000). A 99 kB text of 11,000 broken
 `{"k": v}` lines uses 0.57 of it (measured) and 60 kB of `{"a": None} ` 0.16, so
 one such text passes and a result of several is withheld. Hostile text reaches the
-cap in about 1 s more than without the check.
+cap in about 0.6 s per call of `segment_origins`; a scan that finds something to
+remove calls it up to five times (count, scores, what to remove, the rest after the
+cut), so one hostile output near the cap can take about 3 s (measured 3.2 s) on
+top of the detectors' own time. An integer of over 4,300 digits, which Python's
+JSON reader refuses, is charged as if the reader had gone to the end of the text.
 
 ## Install
 

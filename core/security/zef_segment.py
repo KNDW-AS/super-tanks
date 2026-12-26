@@ -280,8 +280,8 @@ def _embedded_json(text: str):
         except json.JSONDecodeError as e:
             # building the error reads the text back to its start (line and column)
             obj, end, cost = None, e.pos, start // 64
-        except ValueError:
-            obj, end = None, start
+        except ValueError:  # e.g. an integer over 4,300 digits: how far it read is not known
+            obj, end = None, len(text)
         left[0] -= max(1, end - start) + cost
         if left[0] < 0:
             raise EmbeddedJsonLimit(f"over {MAX_EMBEDDED_WORK:,} characters read looking for embedded JSON")
