@@ -56,6 +56,14 @@ def cmd_doctor(_args) -> int:
             _line(OK, "Ollama answering on localhost:11434" if r.status == 200 else "Ollama reachable")
     except Exception:
         _line(WARN, "Ollama not running (optional). Only needed for the secondary LLM filter. Install: https://ollama.com")
+    try:
+        from core.security import zef_combine
+        if zef_combine.enabled():
+            zef_combine.Detectors()
+            _line(OK, "ZEF detectors load (ST_ZEF_DETECTORS=1)")
+    except Exception as e:  # noqa: BLE001
+        _line(BAD, f"ZEF detectors (ST_ZEF_DETECTORS=1) cannot load, the regex filter alone runs: {e}\n"
+                   "       Fix: pip install -e \".[zef]\" && python -m scripts.zef_fetch_model"); bad += 1
     if (ROOT / "main_loop.py").exists():
         _line(OK, "main_loop.py present (private deployment)")
     else:

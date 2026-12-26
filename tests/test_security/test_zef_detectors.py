@@ -201,8 +201,24 @@ class TestScanToolResult:
         monkeypatch.setattr(zef_combine, "_loaded", False)
         monkeypatch.setattr(zef_combine, "_detectors", None)
         with caplog.at_level(logging.ERROR):
-            assert scan_tool_result("x", self.regex) is self.regex
+            r = scan_tool_result("x", self.regex)
         assert "regex filter only" in caplog.text
+        # the verdict is the regex verdict; the fault is visible in matched_patterns
+        assert r.verdict is PASS and r.remove == [] and r.matched_patterns == [zef_combine.UNAVAILABLE]
+        assert self.regex.matched_patterns == []  # the regex result itself is not changed
+        warn = scan_tool_result("x", FilterResult(WARN, "w", ["p"]))
+        assert warn.verdict is WARN and warn.matched_patterns == ["p", zef_combine.UNAVAILABLE]
+
+    def test_doctor_reports_missing_files_only_with_the_switch_on(self, monkeypatch, tmp_path, capsys):
+        from supertanks.__main__ import cmd_doctor
+        monkeypatch.setattr(zef_combine, "MODEL_DIR", tmp_path)
+        monkeypatch.delenv(zef_combine.SWITCH, raising=False)
+        cmd_doctor(None)
+        assert "ZEF" not in capsys.readouterr().out
+        monkeypatch.setenv(zef_combine.SWITCH, "1")
+        assert cmd_doctor(None) == 1
+        out = capsys.readouterr().out
+        assert "[!!] ZEF detectors" in out and "zef_fetch_model" in out
 
     def test_tampered_file_refused(self, tmp_path):
         (tmp_path / "zef_params.json").write_text("{}")

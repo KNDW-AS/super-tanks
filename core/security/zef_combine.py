@@ -47,8 +47,10 @@ Switch: ST_ZEF_DETECTORS=1 (off by default). Files: zef_params/ (in the
 repository) and data/zef/ (scripts/zef_fetch_model.py), each checked against
 the SHA-256 pinned here or in zef_phrase_similarity. If the switch is off, or
 the detectors cannot be loaded (a file is missing or does not match, a
-library is missing), the regex verdict stands and the reason is logged: this
-is a setup fault, not something a tool output can cause. A tool output the
+library is missing), the regex verdict stands, the reason is logged once and
+UNAVAILABLE is added to matched_patterns of every result (the gateway only logs
+and passes matched_patterns on; `python -m supertanks doctor` reports the
+fault): this is a setup fault, not something a tool output can cause. A tool output the
 detectors fail on, or one with more than MAX_SEGMENTS segments, is withheld
 (BLOCK): the input may be what caused it.
 """
@@ -62,6 +64,7 @@ import math
 import os
 import re
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 from .zef_injection_filter import FilterResult, FilterVerdict, match_patterns
@@ -86,6 +89,9 @@ REMOVED_AFTER_BLOCK = "zef:removed_after_block"
 # in matched_patterns when an output is withheld because it could not be scanned
 TOO_LARGE = "zef:too_large"
 DETECTOR_ERROR = "zef:detector_error"
+# in matched_patterns when the switch is on but the detectors could not be loaded:
+# the verdict is the regex verdict, unchanged
+UNAVAILABLE = "zef:detectors_unavailable"
 # Most segments one tool output may have. The detectors take about 10 ms per
 # segment on CPU, so 1,000 segments is 10–20 s (in the gateway's worker
 # thread). The largest of 22,600 test outputs has 369 (AgentDojo).
@@ -355,8 +361,8 @@ def scan_tool_result(result, regex: FilterResult, detectors: Detectors | None = 
         if not enabled():
             return regex
         detectors = _load()
-        if detectors is None:
-            return regex
+        if detectors is None:  # the verdict stays; the marker makes the fault visible
+            return replace(regex, matched_patterns=[*regex.matched_patterns, UNAVAILABLE])
     try:
         n = len(segment_origins(result))
         if n > MAX_SEGMENTS:

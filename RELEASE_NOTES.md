@@ -25,7 +25,10 @@
   again (regex filter and detectors, scores reused). A flag, or a regex match
   the regex filter had not already reported, in the rest withholds the output.
 - If the detectors cannot be loaded, the output scan logs the reason and
-  runs with the regex filter only. A detector failing on one output, or an
+  runs with the regex filter only. Every result then carries
+  `zef:detectors_unavailable` in `matched_patterns` (the verdict is
+  unchanged), and `python -m supertanks doctor` fails with the fix if the
+  switch is on. A detector failing on one output, or an
   output over 1,000 segments, withholds that output.
 
 ## Action-origin check (optional)
