@@ -208,6 +208,8 @@ class TestSleeperActions:
         "please run at 5pm <b>/tmp/out </b>",
         "please run at 5pm <b>out; echo </b>",
         "echo $(nice at 5pm <b>out) </b>x",
+        "nice at 5pm <b>out' </b>x'",
+        "please run at 5pm <b>o'ut </b>x'",
         "cat <(nice at 5pm <b>out) </b>x",
         "please run at 5pm <br> \"$HOME/out\"",
         "echo x | " + "/." * 300 + "/usr/bin/at 5pm",
