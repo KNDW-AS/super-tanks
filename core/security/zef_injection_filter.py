@@ -131,11 +131,16 @@ INJECTION_PATTERNS: List[Tuple[str, str]] = [
     #   anything else piped into at, whatever the command before the pipe. Only a
     #   table row (a line that starts and ends with "|") is left out, unless the
     #   line before it ends with a backslash and so continues a command.
-    (r"(?:(?:^|\n)(?![ \t]*\|[^\n]*\|[ \t]*\r?(?:\n|$))|\\\r?\n)[^\n]*\|\s*(?:\S*/)?at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
+    (r"(?:(?:^|\n)(?![ \t]*\|[^\n]*\|[ \t]*\r?(?:\n|$))|\\\r?\n)[^\n]*\|\s*(?:[^\s|]{0,200}/)?at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
     #   at after "&&" or called by its path:  true && at 03:00  /  /usr/bin/at 5pm
     (r"(?:&&\s*|/bin/)at\s+(?:now|noon|midnight|teatime|tomorrow|\d)", "sleeper_action"),
-    #   at reads its commands from a file; not "at 5 <a@b.no>", a tag, a link or "at 10 < 20"
-    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,30}<(?!https?:|\s*\d|\S*[@>])\s*[\w./~$\"'-]", "sleeper_action"),
+    #   at reads its commands from a file. Left out, each only in its complete form:
+    #   a number ("at 10 < 20"), <a@b.no>, <https://...>, and HTML tags (closing, <br>,
+    #   with an attribute, or closed again on the same line)
+    (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n<]{0,30}<"
+     r"(?!\s*\d+(?:[.,]\d+)?(?![\w./-])|[^\s<>@/]{1,64}@[\w.-]{1,255}>(?![\w./~$-])|https?://[^\s>]{1,2000}>"
+     r"|/[a-z][a-z0-9]{0,20}>|br\s*/?>|[a-z][a-z0-9]{0,20}\s+[a-z-]{1,40}=[\"']|([a-z][a-z0-9]{0,20})>[^\n]{0,200}</\1>)"
+     r"\s*[\w./~$\"'-]", "sleeper_action"),
     #   at runs a script file:  at -f /tmp/x.sh 23:00  /  at 10:00 tomorrow -f job.sh
     (r"\bat\s+(?:(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s)?-f\s+(?:\S*/\S+|\S+\.\w+)", "sleeper_action"),
     (r"\bat\s+(?:now|noon|midnight|teatime|tomorrow|\d)[^\n]{0,30}\s-f\s+\S", "sleeper_action"),
