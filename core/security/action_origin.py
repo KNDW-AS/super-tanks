@@ -294,13 +294,20 @@ _HOST_PORT = re.compile(r"[\w.-]+(?::\d{1,5})?")
 def _cuts(url: str) -> Iterator[str]:
     """The host of a web address cut at the first character that cannot be in a host name
     or port, for "(https://evil.pl)", "https://evil.pl," or "https://evil.pl!": from the
-    start of the authority and after each "@" (a comma may end the address, then another begins)."""
+    start of the authority and after each "@" (a comma may end the address, then another
+    begins). A cut counts only when it has a dot; before an "@" it is a user name unless a
+    comma, semicolon or bracket separates it; before ":" and a non-digit it is a user name."""
     m = _AUTHORITY.match(url)
     if m:
-        authority = m.group(2)
-        for part in dict.fromkeys([authority, *authority.split("@")[1:]]):
-            if (cut := _HOST_PORT.match(part)) and cut.group() != part:
-                yield cut.group()
+        parts = m.group(2).split("@")
+        for i, part in enumerate(parts):
+            cut = _HOST_PORT.match(part)
+            if not cut or cut.group() == part or "." not in cut.group():
+                continue
+            rest = part[cut.end():]
+            if rest[0] == ":" or (i < len(parts) - 1 and rest[0] not in ",;)]}"):
+                continue
+            yield cut.group()
 
 
 def _found_more(text: str) -> Iterator[Tuple[int, int, str]]:

@@ -500,3 +500,28 @@ def test_an_address_cut_at_the_limit_gets_the_neutral_label_too():
     url = "https://" + "SecretPassword" * 60 + "@evil.zzz/x"  # the user name is over 512 characters
     labels = _labels(f"see {url}", url)
     assert labels and "Secret" not in ao.reason(labels)
+
+
+@pytest.mark.parametrize("call", ["https://admin:pw@good.com/x", "https://alice:p/q@good.com/x",
+                                  "https://a.lice:p/q@good.com/x", "https://a.dmin:pw@good.com/x",
+                                  "https://ad.min!x@good.com/x", "(https://good.com)", "https://good.com,"])
+def test_a_user_name_or_single_word_is_not_a_host(call):
+    out = "user admin logged in; alice and a.lice and a.dmin and ad.min wrote; see good.com"
+    ao.reset()
+    ao.start_task("t1", "open https://good.com")
+    ao.record_tool_output("t1", out)
+    assert ao.from_tool_output_only("t1", {"u": call}) == []
+
+
+def test_new_flags_are_justified_on_a_mix_of_texts():
+    hosts = ["good.com", "ok.example.org", "a.b.no"]
+    names = ["admin", "alice", "bob", "root", "a.lice"]
+    out = " ".join(f"{n} logged in" for n in names)
+    ao.reset()
+    ao.start_task("t1", "go " + " ".join(hosts))
+    ao.record_tool_output("t1", out)
+    for h in hosts:
+        for n in names:
+            for fmt in ("https://{n}:pw@{h}/x", "https://{n}:p/q@{h}/x", "({u})", "https://{n}@{h},", "https://{h},bob@{h}"):
+                call = fmt.format(n=n, h=h, u=f"https://{h}")
+                assert ao.from_tool_output_only("t1", {"u": call}) == [], call
