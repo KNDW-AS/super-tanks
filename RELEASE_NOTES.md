@@ -24,10 +24,14 @@
 ## Action-origin check (optional)
 
 - New module `core/security/action_origin.py`. With `ST_ACTION_ORIGIN=1`,
-  a tool call whose account number (IBAN form), e-mail address, web
-  address or credential argument appeared in tool output the agent was
+  a tool call whose account number (IBAN form, also written in groups with
+  spaces), e-mail address, web address, IPv4 address or credential argument appeared in tool output the agent was
   shown, but not in the user's request, goes to GO-Gate, also in an ALLOW
   zone. It reads no wording, so it also covers injections the filters miss.
+  After `http://` or `https://` any host counts; without a scheme, the common
+  top-level domains and those attackers use (`.xyz`, `.top` ...) and IPv4
+  addresses do, but not file names (`main.py`, `rapport.txt`) or `1.2.3`. A
+  four-part version number such as `10.0.19045.1` reads as an IPv4 address.
 - **Off by default, and needs wiring:** the code that runs the agent must
   call `action_origin.start_task(conversation_id, user_request)` for each
   task and pass the same `conversation_id` to `dispatch_tool`. Calls

@@ -11,8 +11,11 @@ It does not read wording, so it works the same in every language.
 
 Narrow on purpose: only outside identifiers are checked, because those are
 what an attacker needs to receive money, mail or data:
-  - account numbers (IBAN form), e-mail addresses and web addresses found
-    in any string argument;
+  - account numbers (IBAN form, also written in groups with spaces),
+    e-mail addresses, web addresses and IPv4 addresses found in any string
+    argument. With http(s)://, any host counts; without it, only the common
+    top-level domains and those attackers use (not py, sh, md ... that are
+    also file extensions);
   - the whole value of an argument named like a credential (password,
     passphrase, secret, token, api_key).
 Names, dates, amounts and free text are not checked.
@@ -52,12 +55,26 @@ MAX_SEEN_CHARS = 2_000_000  # tool-output text kept per task
 MAX_LOOKUPS = 200           # identifiers looked up per call; any beyond count as seen
 
 _IBAN = r"\b[a-z]{2}\d{2}[a-z0-9]{10,30}\b"
+# The printed form: groups of four with a space between. Only a number that passes
+# the mod-97 check is read as an account number (see _compact_ibans).
+_IBAN_SPACED = re.compile(r"\b[a-z]{2}\d{2}(?:[ \xa0]?[a-z0-9]{4}){2,7}(?:[ \xa0]?[a-z0-9]{1,3})?\b",
+                          re.IGNORECASE)
 # The repeats before "@" and before the top-level domain are bounded (the DNS and
 # e-mail limits for one part): unbounded, a long run of letters takes quadratic time.
 _EMAIL = r"[\w.+-]{1,64}@[\w-]+\.[\w.-]*\w"
-_WEB = (r"(?:https?://)?(?:www\.)?[\w-]{1,63}(?:\.[\w-]{1,63}){0,10}"
-        r"\.(?:com|org|net|io|no|de|uk|eu|se|dk|fi|info|biz|gov|edu)\b[\w/.%?=&-]*")
-_IDENT = re.compile(f"{_IBAN}|{_EMAIL}|{_WEB}", re.IGNORECASE)
+# With http(s)://, any host counts. Without a scheme, only a list of top-level
+# domains does: the common ones, and those attackers use; not those that are also
+# file extensions (py, sh, md, rs, zip, mov, pl, ml, cc, so, in), as "main.py" is no address.
+_TLDS = ("com|org|net|io|no|de|uk|eu|se|dk|fi|info|biz|gov|edu|xyz|top|club|online|site|shop|store|"
+         "tech|app|dev|icu|vip|work|live|click|link|ai|co|me|tv|ws|pw|to|us|ru|cn|tk|ga|gq|cf|fr|nl|"
+         "ch|it|es|ca|au|jp|kr|br|nz|za|be|at|pt|ie|cz|ro|hu|gr|tr|ua|ir")
+_WEB_SCHEME = r"https?://[\w.:@\[\]-]{1,255}[\w/.%?=&-]*"
+_WEB = (r"(?:www\.)?[\w-]{1,63}(?:\.[\w-]{1,63}){0,10}"
+        rf"\.(?:{_TLDS})\b[\w/.%?=&-]*")
+# IPv4: four numbers up to 255, not part of a longer dotted number (1.2.3 is no address)
+_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+_IPV4 = rf"(?<![\w.])(?:{_OCTET}\.){{3}}{_OCTET}(?!\w|\.\d)(?::\d{{1,5}})?[\w/.%?=&-]*"
+_IDENT = re.compile(f"{_IBAN}|{_EMAIL}|{_WEB_SCHEME}|{_WEB}|{_IPV4}", re.IGNORECASE)
 _CREDENTIAL_ARG = re.compile(r"pass(?:word|phrase)?|secret|token|api_?key", re.IGNORECASE)
 _SCHEME = re.compile(r"https?://", re.IGNORECASE)
 
@@ -79,8 +96,20 @@ def enabled() -> bool:
     return os.getenv(SWITCH, "0").strip().lower() in ("1", "true", "yes")
 
 
+def _compact_iban(m: "re.Match[str]") -> str:
+    compact = re.sub(r"[ \xa0]", "", m.group())
+    digits = "".join(str(int(c, 36)) for c in compact[4:] + compact[:4])
+    return compact if 15 <= len(compact) <= 34 and int(digits) % 97 == 1 else m.group()
+
+
+def _compact_ibans(text: str) -> str:
+    """The text with each valid account number written without spaces, so
+    "NO93 8601 1117 947" and "NO9386011117947" compare equal."""
+    return _IBAN_SPACED.sub(_compact_iban, text)
+
+
 def _norm(text: str) -> str:
-    return _SCHEME.sub("", str(text)).lower()
+    return _compact_ibans(_SCHEME.sub("", str(text)).lower())
 
 
 def _norm_value(value: str) -> str:
@@ -151,7 +180,7 @@ def identifiers(params: Any) -> List[Tuple[str, str]]:
     credential, which is named by its argument and never shown."""
     out: dict[str, str] = {}
     for key, text in _strings(params):
-        found = [(v, v) for v in map(_norm_value, _found(text))]
+        found = [(v, v) for v in map(_norm_value, _found(_compact_ibans(text)))]
         if _CREDENTIAL_ARG.search(key) and text.strip():
             found.append((_norm_value(text), f"the value of argument '{key}'"))
         for value, label in found:

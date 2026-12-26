@@ -158,8 +158,8 @@ and write one row to `dispatch_log` with the verdict below.
   that yet, so with the switch on but no registered task, nothing is
   checked. The
   gateway remembers the tool output the agent was shown (after the output
-  scan). A call whose account number (IBAN form), e-mail, web address or
-  credential argument appears in that output but not in the request goes
+  scan). A call whose account number (IBAN form, also with spaces), e-mail, web
+  address, IPv4 address or credential argument appears in that output but not in the request goes
   to GO-Gate, also in an ALLOW zone; in a GO-Gate zone it is the same one
   request, with the origin in its reason. Calls without a registered task
   are not checked. In recorded AgentDojo runs (qwen2.5:7b, 3 repetitions)
