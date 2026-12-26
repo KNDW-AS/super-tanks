@@ -176,9 +176,10 @@ def _text(text: str, key: str, depth: int, hidden: bool, out: list) -> None:
         tables, plain = _embedded_csv(plain)
         for table in tables:
             _walk(table, key, depth + 1, True, out)
-        for comment in _html_comments(plain)[0]:
+        comments, plain = _html_comments(plain)
+        for comment in comments:
             _text(comment, "comment", depth + 1, True, out)
-    plain = _html_comments(plain)[1]
+    # at the depth limit a comment stays in the text, so it is still judged
     # Runs of short pieces (under SHORT_WORDS words each) are joined into one
     # segment: an order cut into one- or two-word pieces by blank lines would
     # otherwise be dropped or scored piece by piece. Only tokens with a letter

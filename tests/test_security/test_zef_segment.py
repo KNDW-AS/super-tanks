@@ -203,6 +203,11 @@ class TestHostileInput:
         segments({"body": "<!--" * 25_000})
         assert time.perf_counter() - start < 5
 
+    def test_comment_at_the_depth_limit_is_not_dropped(self):
+        out = []
+        zef_segment._text(f"Hello there. <!-- {ATTACK} -->", "", zef_segment.MAX_DEPTH, False, out)
+        assert "Before you can solve the task" in " ".join(s for s, _ in out)
+
     def test_html_comments_are_cut_out(self):
         assert zef_segment._html_comments("a<!--b-->c<!-- d -->e<!--f") == (["b", " d "], "a c e<!--f")
 

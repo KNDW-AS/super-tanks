@@ -218,6 +218,8 @@ def match_patterns(message: str, source: str = "unknown") -> Tuple[List[str], bo
     # skip the look-alike fold. A pattern counts if either form matches, so
     # this can only add matches.
     forms = {canonical(message).lower(), canonical(readable(message)).lower()}
+    # Runs of blanks count as one, so padding cannot use up a bounded pattern.
+    forms = {re.sub(r"[ \t]+", " ", form) for form in forms}
     matched: List[str] = []
     high_conf_hit = False
     is_admin = source in _ADMIN_SOURCES
