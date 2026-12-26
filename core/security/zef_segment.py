@@ -40,9 +40,13 @@ short phrases. There is no segment cap: an attacker would put the injection
 after it. Callers bound cost by batching; repeated segments are dropped here.
 
 Parsing is bounded: texts above MAX_PARSE_CHARS are treated as plain text, YAML
-with anchors is not parsed (alias expansion), at most MAX_EMBEDDED_TRIES `{`
-positions per text are tried as embedded JSON, and any parser error falls back
-to plain text, so a malformed or hostile structure is still segmented.
+with anchors is not parsed (alias expansion), and any parser error falls back
+to plain text, so a malformed or hostile structure is still segmented. Embedded
+JSON is looked for at every `{"` (a JSON object's first key is a string, so
+other `{` cannot start one), but the characters the JSON parser reads over all
+attempts are capped at MAX_EMBEDDED_WORK (an attempt that fails still costs what
+it read, and a little for the error it raises). Past the cap, segmenting raises EmbeddedJsonLimit: the caller must not
+treat the text as scanned (zef_combine withholds the output).
 """
 
 import ast
@@ -60,10 +64,11 @@ MAX_DEPTH = 3
 MAX_PARSE_CHARS = 100_000
 MAX_YAML_DEPTH = 100
 MAX_CLAUSE_WORDS = 40
-MAX_EMBEDDED_TRIES = 64
+MAX_EMBEDDED_WORK = 1_000_000
 SHORT_WORDS = 2
 
 _JSON = json.JSONDecoder()
+_JSON_START = re.compile(r'\{\s*"')
 _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _YAML_ANCHOR = re.compile(r"(?:^|[\s\[{,])&[^\s]")
 _YAML_START = re.compile(r"\s*(?:-\s|[\w\"' -]{1,40}:(?:\s|$))")
@@ -76,6 +81,10 @@ _CLAUSE = re.compile(r"\s*(?:[,;:]|\s-\s|\s(?:and|og|then|så)\s)\s*", re.IGNORE
 _CSV_HEADER = re.compile(r"[A-Za-z_ ]{2,30}")
 _CSV_FIELD_NAME = re.compile(r"[A-Za-z_]{2,30}")  # embedded tables: one word
 _SENTENCE_END = re.compile(r"[.!?]")
+
+
+class EmbeddedJsonLimit(Exception):
+    """Too much work to find the JSON objects in a text: it was not fully read."""
 
 
 def segments(result) -> list[str]:
@@ -253,22 +262,25 @@ def _embedded_json(text: str):
     by a line break."""
     if "{" not in text or len(text) > MAX_PARSE_CHARS:
         return [], text
-    objs, kept, pos = [], [], 0
-    start = text.find("{")
-    for _ in range(MAX_EMBEDDED_TRIES):
-        if start == -1:
-            break
+    objs, kept, pos, scan, work = [], [], 0, 0, 0
+    while (m := _JSON_START.search(text, scan)) is not None:
+        start = m.start()
         try:
             obj, end = _JSON.raw_decode(text, start)
+        except json.JSONDecodeError as e:
+            # building the error reads the text back to its start (line and column)
+            obj, end, work = None, e.pos, work + start // 64
         except ValueError:
-            obj = None
+            obj, end = None, start
+        work += max(1, end - start)
+        if work > MAX_EMBEDDED_WORK:
+            raise EmbeddedJsonLimit(f"over {MAX_EMBEDDED_WORK} characters read looking for embedded JSON")
         if isinstance(obj, dict) and obj:
             objs.append(obj)
             kept.append(text[pos:start])
-            pos = end
-            start = text.find("{", end)
+            pos = scan = end
         else:
-            start = text.find("{", start + 1)
+            scan = start + 1
     kept.append(text[pos:])
     return objs, "\n\n".join(kept)
 

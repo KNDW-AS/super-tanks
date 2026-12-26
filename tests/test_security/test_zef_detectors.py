@@ -152,6 +152,12 @@ class TestScanToolResult:
         assert r.verdict is BLOCK and r.matched_patterns == [zef_combine.DETECTOR_ERROR]
         assert "withheld" in caplog.text
 
+    def test_text_that_wears_out_the_json_search_is_withheld(self, monkeypatch):
+        monkeypatch.setenv(zef_combine.SWITCH, "1")
+        monkeypatch.setattr(zef_combine, "_load", lambda: _Stub(0, 0))
+        r = scan_tool_result({"body": '{"' * 50_000}, self.regex)
+        assert r.verdict is BLOCK and r.matched_patterns == [zef_combine.DETECTOR_ERROR]
+
     def test_output_over_the_segment_budget_is_withheld_unscored(self, monkeypatch):
         monkeypatch.setenv(zef_combine.SWITCH, "1")
         monkeypatch.setattr(zef_combine, "MAX_SEGMENTS", 3)

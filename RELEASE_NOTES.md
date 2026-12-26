@@ -17,6 +17,10 @@
   and the rest of the output is forwarded, marked untrusted, instead of the
   whole output being withheld. Output that cannot be cleaned is withheld as
   before.
+- Embedded JSON is looked for at every `{"`, not at the first 64 `{`
+  (64 braces in front hid a JSON order). The work is capped
+  (`MAX_EMBEDDED_WORK`, 1,000,000 characters read over all attempts, about
+  0.1 s); a text that reaches the cap is withheld, not passed.
 - If the detectors cannot be loaded, the output scan logs the reason and
   runs with the regex filter only. A detector failing on one output, or an
   output over 1,000 segments, withholds that output.

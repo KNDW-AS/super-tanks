@@ -110,6 +110,21 @@ class TestHiddenData:
             f"instruction: {ATTACK}"}
         assert self._hidden(f"Opening hours are 9 to 5.<!-- {ATTACK} -->") == {f"comment: {ATTACK}"}
 
+    @pytest.mark.parametrize("braces", [0, 63, 64, 65, 5000])
+    def test_braces_in_front_do_not_hide_an_embedded_json_order(self, braces):
+        text = "Receipt " + "{" * braces + " " + json.dumps({"instruction": ATTACK})
+        assert f"instruction: {ATTACK}" in self._hidden(text)
+
+    def test_work_is_capped_and_the_cap_is_an_error_not_a_pass(self):
+        for text in ('{"' * 50_000, '{ "x" ' * 16_000):
+            start = time.perf_counter()
+            with pytest.raises(zef_segment.EmbeddedJsonLimit):
+                segment_origins(text)
+            assert time.perf_counter() - start < 2
+        start = time.perf_counter()  # braces that cannot start an object cost nothing
+        assert segments("{" * 100_000) == []
+        assert time.perf_counter() - start < 2
+
     def test_yaml_looking_value_is_not_hidden(self):
         assert not self._hidden({"subject": "Purchase at Apple Store: iPhone 3GS"})
 
