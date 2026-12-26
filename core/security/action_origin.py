@@ -39,12 +39,15 @@ Known gaps (the check asks about too little in these cases):
     a comma, a slash, a pipe, a soft hyphen, entities);
   - a new path on a host that came only from tool output (the check compares whole
     addresses), a host that is a subdomain of one seen, IPv6, and hosts without a dot;
+  - a domain not in the lists right next to an empty port ("https://evil.pl:"), or to
+    "|", "*" or a backtick with an "@" after it ("https://evil.pl|bob@x.com");
   - weak domains in running text: "evil.top/1", "evil.shop/2024", "evil.top/" and
     "evil.top:8" are not read as addresses (a numeric path may be a division, a one-digit
     port a ratio);
   - what a label may still show: a password in "user:pw@host" without a scheme or in
     "pw@host", one with a raw "/", "?" or "#" in it, and keys in a path or query (as in
-    bf05acb); only an address with a scheme and a user name gets the neutral label;
+    bf05acb), and the user name too if the password holds a raw "/", "?" or "#";
+    only an address with a scheme and a user name gets the neutral label;
   - weak domains: "docs.at#anchor" in code reads as an address (this.store?.items
     and a.to/2 do not; evil.top#x does);
   - record_tool_output runs in the caller's thread, in the gateway's event loop;
@@ -54,6 +57,7 @@ Where it asks too much: a four-part version number or dotted number such as
 10.0.19045.1 or 1.234.56.78 reads as an IPv4 address and asks when it came only
 from tool output; a written-out account number is found by country length and
 mod 97, so a chance run of letters and digits that passes the check also counts.
+A user name with a dot and a comma ("https://john.doe,x@host") reads as a host.
 
 The gateway uses the answer in the tool-zone layer (core/gateway.py): a
 call whose identifiers came only from tool output goes to GO-Gate with the
