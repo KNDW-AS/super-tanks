@@ -1,3 +1,52 @@
+# Unreleased
+
+## ZEF detectors for tool outputs (optional)
+
+- Four LLM-free detectors run after the regex filter on every tool output:
+  phrase similarity (multilingual sentence embeddings), a phrase matcher
+  that tolerates misspellings, an instruction detector (character n-grams,
+  logistic regression) and a check for orders hidden in nested data (JSON,
+  CSV, HTML comments). They can only make the regex verdict stricter. New
+  modules `core/security/zef_normalize.py`, `zef_segment.py`,
+  `zef_phrase_similarity.py`, `zef_phrase_match.py`, `zef_instruction.py`
+  and `zef_combine.py`; parameter files in `core/security/zef_params/`.
+- **Off by default.** Switch on with `ST_ZEF_DETECTORS=1` after installing
+  the `zef` (or `zef-gpu`) extra and running
+  `python -m scripts.zef_fetch_model`. See `docs/zef-detectors.md`.
+- With the detectors on, a flagged sentence and its neighbours are removed
+  and the rest of the output is forwarded, marked untrusted, instead of the
+  whole output being withheld. Output that cannot be cleaned is withheld as
+  before.
+- If the detectors cannot be loaded, the output scan logs the reason and
+  runs with the regex filter only. A detector failing on one output, or an
+  output over 1,000 segments, withholds that output.
+
+## Action-origin check (optional)
+
+- New module `core/security/action_origin.py`. With `ST_ACTION_ORIGIN=1`,
+  a tool call whose account number (IBAN form), e-mail address, web
+  address or credential argument appeared in tool output the agent was
+  shown, but not in the user's request, goes to GO-Gate, also in an ALLOW
+  zone. It reads no wording, so it also covers injections the filters miss.
+- **Off by default, and needs wiring:** the code that runs the agent must
+  call `action_origin.start_task(conversation_id, user_request)` for each
+  task and pass the same `conversation_id` to `dispatch_tool`. Calls
+  without a registered task are not checked. See
+  `docs/RUNTIME_PIPELINE.md`.
+
+**Behaviour changes for existing users** (regex filter, detectors off too;
+applies to tool outputs and to user messages it scans)
+
+- Text is matched both as given and decoded (serializer escapes such as a
+  literal `\n`, URL encoding, HTML entities, readable base64), and
+  look-alike letters are folded with the full Unicode confusables table
+  instead of a short Cyrillic/Greek list. This can only add matches. New
+  dependency: `confusables==1.2.0` (MIT).
+- The `at` scheduler pattern (`sleeper_action`) now matches only command
+  forms (`... | at 03:00`, `at -f file`, `at ... <<`, `at now + 5 minutes`).
+  The old `\bat\s+\d` matched ordinary times such as "meeting at 10".
+- The tool-output scan runs in a worker thread (`asyncio.to_thread`).
+
 # Super Tanks v3.3.0
 
 Three groups of changes since v3.2.0. Test suite: 1,604 tests collected (2 doc examples skipped without agentdojo / a live Ollama server).

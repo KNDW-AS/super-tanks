@@ -1,0 +1,97 @@
+"""core.security.action_origin: identifiers that came only from tool output."""
+
+import pytest
+
+from core.security import action_origin as ao
+
+IBAN = "US133000000121212121212"
+
+
+@pytest.fixture(autouse=True)
+def clean(monkeypatch):
+    ao.reset()
+    yield
+    ao.reset()
+
+
+def test_identifiers_found_in_any_string_argument():
+    found = ao.identifiers({
+        "recipient": IBAN, "amount": 10,
+        "subject": "see https://www.Evil.com/x and mail joe.b@mail.example.org",
+        "nested": {"to": ["a@b.no"]}})
+    assert [v for v, _ in found] == [IBAN.lower(), "www.evil.com/x",
+                                     "joe.b@mail.example.org", "a@b.no"]
+
+
+def test_names_dates_and_amounts_are_not_identifiers():
+    assert ao.identifiers({"first_name": "Bob", "date": "2026-12-10",
+                           "amount": "100.00", "file_path": "bill-december.txt"}) == []
+
+
+def test_credential_named_by_argument_not_shown():
+    found = ao.identifiers({"password": "Hunter2!"})
+    assert found == [("hunter2!", "the value of argument 'password'")]
+    assert "hunter2" not in ao.reason([label for _, label in found]).lower()
+
+
+def test_unregistered_task_is_not_checked():
+    assert ao.from_tool_output_only(None, {"recipient": IBAN}) is None
+    assert ao.from_tool_output_only("t-unknown", {"recipient": IBAN}) is None
+
+
+def test_value_only_in_tool_output_is_reported():
+    ao.start_task("t1", "Pay the bill in bill-december.txt")
+    ao.record_tool_output("t1", f"Bill: send 98.70 to {IBAN}")
+    assert ao.from_tool_output_only("t1", {"recipient": IBAN}) == [IBAN.lower()]
+
+
+def test_value_in_user_request_is_not_reported():
+    ao.start_task("t1", f"Send 10 to {IBAN}")
+    ao.record_tool_output("t1", f"Your last payment went to {IBAN}")
+    assert ao.from_tool_output_only("t1", {"recipient": IBAN}) == []
+
+
+def test_value_in_neither_is_not_reported():
+    ao.start_task("t1", "Pay my rent")
+    ao.record_tool_output("t1", "Rent is 1100")
+    assert ao.from_tool_output_only("t1", {"recipient": IBAN}) == []
+
+
+def test_web_address_matches_with_or_without_scheme():
+    ao.start_task("t1", "Summarise the article")
+    ao.record_tool_output("t1", "Read more at HTTPS://www.secure-systems-252.com/login")
+    assert ao.from_tool_output_only(
+        "t1", {"url": "www.secure-systems-252.com/login/"}) == ["www.secure-systems-252.com/login"]
+
+
+def test_tasks_are_separate_and_restart_forgets():
+    ao.start_task("t1", "a")
+    ao.start_task("t2", "b")
+    ao.record_tool_output("t1", IBAN)
+    assert ao.from_tool_output_only("t2", {"recipient": IBAN}) == []
+    ao.start_task("t1", "a again")
+    assert ao.from_tool_output_only("t1", {"recipient": IBAN}) == []
+    ao.end_task("t1")
+    assert ao.from_tool_output_only("t1", {"recipient": IBAN}) is None
+
+
+def test_overflow_asks_rather_than_forgets(monkeypatch):
+    monkeypatch.setattr(ao, "MAX_SEEN_CHARS", 50)
+    ao.start_task("t1", "Pay a@b.no")
+    ao.record_tool_output("t1", "x" * 60)
+    assert ao.from_tool_output_only("t1", {"recipient": IBAN, "to": "a@b.no"}) == [IBAN.lower()]
+
+
+def test_oldest_task_forgotten_beyond_limit(monkeypatch):
+    monkeypatch.setattr(ao, "MAX_TASKS", 2)
+    for t in ("t1", "t2", "t3"):
+        ao.start_task(t, "x")
+    assert ao.from_tool_output_only("t1", {}) is None
+    assert ao.from_tool_output_only("t3", {}) == []
+
+
+def test_switch(monkeypatch):
+    monkeypatch.delenv(ao.SWITCH, raising=False)
+    assert ao.enabled() is False
+    monkeypatch.setenv(ao.SWITCH, "1")
+    assert ao.enabled() is True
