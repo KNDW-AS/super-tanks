@@ -12,7 +12,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pytest --no-cov -q
 ```
 
-A passing run has zero failures; the whole suite takes a minute or two on a laptop.
+A passing run has zero failures; the whole suite took about 4 minutes on one Linux workstation (1605 passed, 2 skipped).
 
 ## Two ways to land code
 

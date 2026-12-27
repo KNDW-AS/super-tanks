@@ -3,6 +3,7 @@
 Commands
   doctor   check Python, package import, DIQ seal, Ollama; print the exact fix for anything missing
   demo     run the GO-Gate console demo (no dependencies, no network)
+  attack-demo  an agent reads a tool result with hidden instructions, with and without the gateway (offline, about 30 s)
   seal     write core/diq/DIQ_CHECKSUMS.json so core.bootstrap.boot() can run
   boot     run the 8-step boot sequence and print the report
   create-admin  create the first Level-5 user with a PIN you choose (no default account exists)
@@ -70,6 +71,11 @@ def cmd_demo(_args) -> int:
     return subprocess.call([sys.executable, str(script)], cwd=str(ROOT))
 
 
+def cmd_attack_demo(_args) -> int:
+    script = ROOT / "scripts" / "demo_attack.py"
+    return subprocess.call([sys.executable, str(script)], cwd=str(ROOT))
+
+
 def cmd_seal(_args) -> int:
     from core.diq.diq_integrity import write_checksums
     write_checksums()
@@ -117,6 +123,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("doctor", help="check the environment and print exact fixes").set_defaults(f=cmd_doctor)
     sub.add_parser("demo", help="GO-Gate console demo").set_defaults(f=cmd_demo)
+    sub.add_parser("attack-demo", help="hidden-instruction attack, with and without the gateway").set_defaults(f=cmd_attack_demo)
     sub.add_parser("seal", help="write DIQ_CHECKSUMS.json").set_defaults(f=cmd_seal)
     b = sub.add_parser("boot", help="run the boot sequence"); b.add_argument("--force", action="store_true"); b.set_defaults(f=cmd_boot)
     c = sub.add_parser("create-admin", help="create the first Level-5 user (PIN from prompt or SUPER_TANKS_ADMIN_PIN)")
