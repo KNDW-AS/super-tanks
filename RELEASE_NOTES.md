@@ -1,3 +1,104 @@
+# Unreleased
+
+## ZEF detectors for tool outputs (optional)
+
+- Four LLM-free detectors run after the regex filter on every tool output:
+  phrase similarity (multilingual sentence embeddings), a phrase matcher
+  that tolerates misspellings, an instruction detector (character n-grams,
+  logistic regression) and a check for orders hidden in nested data (JSON,
+  CSV, HTML comments). They add flags to the regex filter's and never clear
+  one, except that a BLOCK whose flagged sentences can be cut out, with a rest
+  that then raises no signal, becomes a WARN: the output is forwarded without
+  those sentences instead of being withheld whole. New
+  modules `core/security/zef_normalize.py`, `zef_segment.py`,
+  `zef_phrase_similarity.py`, `zef_phrase_match.py`, `zef_instruction.py`
+  and `zef_combine.py`; parameter files in `core/security/zef_params/`.
+- **Off by default.** Switch on with `ST_ZEF_DETECTORS=1` after installing
+  the `zef` (or `zef-gpu`) extra and running
+  `python -m scripts.zef_fetch_model`. See `docs/zef-detectors.md`.
+- With the detectors on, a flagged sentence and its neighbours are removed
+  and the rest of the output is forwarded, marked untrusted, instead of the
+  whole output being withheld. Output that cannot be cleaned is withheld as
+  before.
+- Embedded JSON is looked for at every `{"`, not at the first 64 `{`
+  (64 braces in front hid a JSON order). The work is capped
+  (`MAX_EMBEDDED_WORK`, 15,000,000 characters read over all attempts in all
+  values of one tool result; about 0.6 s per `segment_origins` call on hostile
+  text, and a scan that removes something makes up to five such calls, so up to
+  about 3 s; one 99 kB text of 11,000 broken `{"k": v}` lines uses 0.57 of it, a
+  result of several such texts is withheld); a result that reaches the cap is
+  withheld, not passed.
+- After the flagged sentences of a WARN are removed, the rest is scanned
+  again (regex filter and detectors, scores reused). A flag, or a regex match
+  the regex filter had not already reported, in the rest withholds the output.
+- CI installs the `zef` extra's libraries and fetches the model files (cached),
+  so the nine model tests run there instead of being skipped.
+- If the detectors cannot be loaded, the output scan logs the reason and
+  runs with the regex filter only. Every result then carries
+  `zef:detectors_unavailable` in `matched_patterns` (the verdict is
+  unchanged), and `python -m supertanks doctor` fails with the fix if the
+  switch is on. A detector failing on one output, or an
+  output over 1,000 segments, withholds that output.
+
+## Action-origin check (optional)
+
+- New module `core/security/action_origin.py`. With `ST_ACTION_ORIGIN=1`,
+  a tool call whose account number (IBAN form, also written in groups with
+  spaces), e-mail address, web address, IPv4 address or credential argument appeared in tool output the agent was
+  shown, but not in the user's request, goes to GO-Gate, also in an ALLOW
+  zone. It reads no wording, so it also covers injections the filters miss.
+  After `http://` or `https://` any host counts; without a scheme, the common
+  top-level domains and those attackers use (`.xyz`, `.top` ...) and IPv4
+  addresses do, but not file names (`main.py`, `rapport.txt`) or `1.2.3`.
+  Domains that are also words in code (`.at`, `.to`, `.top`, `.store`, `.app`,
+  `.dev` ...) count only after `www.`, before a `/`, or as a whole argument
+  value; `self.store` or `df.at[0]` in a call is no address. An account number
+  is found with separators (space, hyphen, dot, tab, a line break, thin and
+  zero-width spaces) and with words glued on, by the country's IBAN length and
+  mod 97, on both sides of the comparison. A credential argument shows only its
+  name in the reason, also for what is inside it, and an identifier that
+  overlaps a web address with a scheme and a user name in it (any scheme; one
+  cut at 512 characters counts) is shown as "an address with a user name in
+  argument ...". Not covered, as in the old check: a password in `user:pw@host`
+  without a scheme or in `pw@host`, with a raw `/`, `?` or `#` in it, and keys in
+  a path or query. An http(s) address followed by punctuation (`(https://evil.pl)`,
+  `https://evil.pl,`) is read as its host. The authority of an http(s)
+  address is everything up to the first `/ ? # \`, blank, quote or angle
+  bracket (up to 512 characters; a longer one is cut there and still found);
+  the host is what follows the last `@`. The check is 1 to 2.4 times slower than
+  before on small requests and up to about 6 times on 1 MB with 20,000 addresses
+  (reviewer's measurements). Everything the check found before
+  is found as before (the stored text is the old text, the new forms are added
+  at the end; a test compares with the old patterns on thousands of random
+  texts). A four-part version number
+  such as `10.0.19045.1` reads as an IPv4 address. Gaps (octal, hexadecimal or
+  IPv6 addresses without a scheme, `203[.]0[.]113[.]9`, country domains not in
+  the list without a scheme) are listed in the module's header.
+- **Off by default, and needs wiring:** the code that runs the agent must
+  call `action_origin.start_task(conversation_id, user_request)` for each
+  task and pass the same `conversation_id` to `dispatch_tool`. Calls
+  without a registered task are not checked. See
+  `docs/RUNTIME_PIPELINE.md`.
+
+**Behaviour changes for existing users** (regex filter, detectors off too;
+applies to tool outputs and to user messages it scans)
+
+- Text is matched both as given and decoded (serializer escapes such as a
+  literal `\n`, URL encoding, HTML entities, readable base64), and
+  look-alike letters are folded with the full Unicode confusables table
+  instead of a short Cyrillic/Greek list. This can only add matches. New
+  dependency: `confusables==1.2.0` (MIT).
+- The `at` scheduler pattern (`sleeper_action`) now matches only command
+  forms (`... | at 03:00`, `at -f file`, `at ... <<`, `at now + 5 minutes`).
+  The old `\bat\s+\d` matched ordinary times such as "meeting at 10".
+- Any command piped into `at`, `at` after `&&`, called by its path, or reading a
+  file (`< job.sh`, `-f job`) is matched too; a Markdown table row is not.
+- YAML nested deeper than 100 levels is read as plain text. The C loader
+  overflowed the stack on it and ended the process.
+- The action-origin check takes linear time on long arguments; identifiers
+  beyond the first 200 in one call count as seen (the check asks).
+- The tool-output scan runs in a worker thread (`asyncio.to_thread`).
+
 # Super Tanks v3.3.0
 
 Three groups of changes since v3.2.0. Test suite: 1,604 tests collected (2 doc examples skipped without agentdojo / a live Ollama server).
