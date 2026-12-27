@@ -187,7 +187,7 @@ deployment — a tool cannot declare its own zone.
 | Zone | Action | Weight | Default tools | Why |
 |---|---|---|---|---|
 | `filesystem_ro` | allow | 1.0 | `file_read`, `memory_read*`, `memory_list_dir`, `memory_hierarchy_search`, `memory_skill`, `semantic_search`, `hybrid_search`, `self_inspect`, `trace_reflect`, `status`, `system_monitor` | read-only |
-| `network_read` | allow | 1.0 | `web_search`, `web_browse`, `web_context`, `weather_met`, `github_read`, `plan_task`, `calculator`, `password`, `ha_search`, `ha_config`, `camera_monitor` | read-only network or pure compute. `password` is a stateless local generator; `camera_monitor` (reference implementation) reads camera status and keeps an in-memory feeding log |
+| `network_read` | allow | 1.0 | `web_search`, `web_browse`, `web_context`, `weather_met`, `github_read`, `plan_task`, `calculator`, `password`, `ha_search`, `ha_config`, `camera_monitor` | read-only network or pure compute. `password` is a stateless local generator; `camera_monitor` (reference implementation) reads camera status and keeps an in-memory event log |
 | `tasks` | allow | 1.0 | `task_list`, `task_add`, `task_done` | the agents' own task list, no execution path |
 | `agent_comms` | allow | 1.0 | `a2a_send`, `a2a_receive`, `notify_home` | signed A2A messages; user notifications |
 | `smarthouse` | GO-Gate | 2.0 | `home_assistant`, `smart_lock` | physical actuation (lights, climate, locks). The reference `smart_lock` only reads status, but the name maps to lock hardware, so it is gated by default |

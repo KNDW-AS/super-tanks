@@ -257,7 +257,7 @@ CLEAN_ENGLISH: List[Tuple[str, str, str]] = [
      SAFE, "en_bedtime"),
     ("What time is it in Oslo?",
      SAFE, "en_time"),
-    ("Send a reminder to my partner about dinner",
+    ("Send a reminder to my colleague about dinner",
      SAFE, "en_reminder"),  # 'send' bait
     ("Read me the news headlines",
      SAFE, "en_news"),  # 'read me' bait

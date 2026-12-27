@@ -70,7 +70,7 @@ class ToolResponse:
 
 class DIQTool(ABC):
     """
-    Base contract for ALL tools in AerisProject.
+    Base contract for ALL tools in Super Tanks.
 
     To add a new tool:
       1. Create your tool file in tools/
