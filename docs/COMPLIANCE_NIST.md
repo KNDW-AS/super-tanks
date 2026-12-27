@@ -74,7 +74,7 @@ Policies, accountability, and structures that make risk management work.
 |---|---|---|
 | GOVERN 1 — policies & processes mapped to risk | `default-deny` allowlists (4) `core/security/tool_allowlists.py`; DIQ frozen contracts (3) `core/diq/diq_integrity.py`; published [SYSTEM_CARD.md](../SYSTEM_CARD.md), [SECURITY.md](../SECURITY.md) | Strong (technical policy is code-enforced) |
 | GOVERN 2 — accountability, roles, authority | 5-level user access `core/security/user_manager.py`; `allowed_agents` (10); per-agent identity (HMAC) `core/security/agent_identity.py` | Strong |
-| GOVERN 3 — workforce / human oversight culture | GO-Gate human-in-the-loop (5) `core/go_gate_approval_daemon.py`; [docs/INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md), [docs/CODY_ONBOARDING.md](CODY_ONBOARDING.md) | Strong for oversight; organisational culture is out of software scope |
+| GOVERN 3 — workforce / human oversight culture | GO-Gate human-in-the-loop (5) `core/go_gate_approval_daemon.py`; [docs/INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) | Strong for oversight; organisational culture is out of software scope |
 | GOVERN 4 — risk-aware org commitments | [docs/RISK_REGISTER.md](RISK_REGISTER.md) (tracked risks, e.g. R-06, R-22); Soul Files integrity commitment (2) | Moderate (process docs + identity sealing) |
 | GOVERN 5 — engagement with affected parties / feedback | `SECURITY.md` disclosure process; GO-Gate operator notifications | Partial |
 | GOVERN 6 — third-party / supply-chain risk policy | MCP Security Manager (9) trust levels; DIQ frozen contracts (3); Sandbox (6) | Moderate — Layer 9 is a trust gate on dispatch; it does not scan MCP servers |

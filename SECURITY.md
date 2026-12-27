@@ -1,7 +1,7 @@
 # Security Policy
 
 Super Tanks is a multi-agent AI governance framework. Agents (Aeris and Zeph)
-talk to a family, control a smart home, and execute code under tight
+talk to users, can control an optional home-automation example, and execute code under tight
 constraints. A flaw in any of the layers below can let one agent escalate
 beyond its allowed surface — so we want to hear about it.
 
@@ -168,5 +168,5 @@ are welcome.
 ## Contact
 
 - Email: security@aeris.no
-- Maintainer: William (KNDW Shelter Solutions AS)
+- Maintainer: KNDW Shelter Solutions AS (see `LICENSE`)
 - License: Apache 2.0 (see `LICENSE`)
