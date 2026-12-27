@@ -19,6 +19,8 @@ import logging
 from pathlib import Path
 from typing import List
 
+from core.security.legacy_aliases import canonical_memory_path
+
 logger = logging.getLogger("super_tanks.memory.tripwires")
 
 # Canary value stored as l2_full — proves the file is a trap
@@ -94,7 +96,9 @@ def is_tripwire(path: str) -> bool:
     Returns:
         True if the path is a registered honeypot tripwire.
     """
-    normalized = "/" + path.strip("/")
+    # Alias-resolved and normalised, so a honeypot stored under an expired
+    # namespace still counts as a honeypot.
+    normalized = canonical_memory_path(path)
     return normalized in _TRIPWIRE_PATHS
 
 

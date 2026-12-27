@@ -19,6 +19,8 @@ Rules for adding tools:
 import logging
 from typing import List
 
+from core.security.legacy_aliases import canonical_tool_name, is_legacy_tool_name
+
 logger = logging.getLogger("zef.allowlist")
 
 # ── Explicit allowlists ───────────────────────────────────────────────────
@@ -177,6 +179,11 @@ def is_tool_allowed(agent_id: str, tool_name: str) -> bool:
         )
         return False
 
+    if is_legacy_tool_name(tool_name):
+        # Expired tool name: allowed exactly where its replacement is.
+        logger.warning("tool %r is a deprecated alias of %r", tool_name,
+                       canonical_tool_name(tool_name))
+        tool_name = canonical_tool_name(tool_name)
     allowed = tool_name in allowlist
     if not allowed:
         logger.warning(

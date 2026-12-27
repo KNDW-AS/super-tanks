@@ -32,6 +32,8 @@ import logging
 from enum import Enum
 from typing import Dict, List
 
+from core.security.legacy_aliases import canonical_tool_name, is_legacy_tool_name
+
 logger = logging.getLogger("super_tanks.tool_zones")
 
 
@@ -162,6 +164,13 @@ def get_zone(tool_name: str, warn: bool = True) -> Zone:
     """Zone for a tool; UNCATEGORIZED if not mapped (warns once per call
     when `warn` is true — the gateway's zone check is the one caller
     that warns)."""
+    if is_legacy_tool_name(tool_name):
+        # An expired tool name keeps the zone (and so the gating) of its
+        # replacement; it is never treated as an unmapped, looser tool.
+        if warn:
+            logger.warning("tool %r is a deprecated alias of %r", tool_name,
+                           canonical_tool_name(tool_name))
+        tool_name = canonical_tool_name(tool_name)
     zone = TOOL_ZONES.get(tool_name)
     if zone is None:
         if warn:
@@ -186,7 +195,7 @@ def risk_weight(tool_name: str) -> float:
 
 def set_tool_zone(tool_name: str, zone: Zone) -> None:
     """Map (or re-map) a tool. Call at startup, before dispatching."""
-    TOOL_ZONES[tool_name] = Zone(zone)
+    TOOL_ZONES[canonical_tool_name(tool_name)] = Zone(zone)
 
 
 def set_zone_action(zone: Zone, action: ZoneAction) -> None:

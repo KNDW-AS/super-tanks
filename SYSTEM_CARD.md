@@ -38,7 +38,11 @@ market and is **not** offered as a service to anyone else. Per Article
 2(10) of EU Regulation 2024/1689, personal non-professional use of AI
 falls outside the scope of the EU AI Act's high-risk obligations. The
 architecture is nonetheless designed to be reachable for those
-obligations should a system built on it be commercialised.
+obligations should a system built on it be commercialised. This
+statement covers only the reference deployment. A deployer who places a
+system built on this software on the market, offers it as a service or
+uses it professionally is not covered by it and must make their own
+assessment.
 
 ## Capability surface
 

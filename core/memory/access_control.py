@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Tuple
 
+from core.security.legacy_aliases import canonical_memory_path
+
 logger = logging.getLogger("super_tanks.memory.access_control")
 
 # ---------------------------------------------------------------------------
@@ -78,7 +80,10 @@ def get_path_classification(path: str) -> str:
         Classification string: "public", "sensitive", "agent_private:<id>",
         "tripwire", or "unknown" if no prefix matches.
     """
-    normalized = "/" + path.strip("/")
+    # Normalised and alias-resolved: a path under an expired namespace gets
+    # the classification of the same path under its replacement, and
+    # "..", "." and repeated slashes cannot be used to dodge a prefix.
+    normalized = canonical_memory_path(path)
     for prefix, classification in _PATH_CLASSIFICATIONS:
         # Require a path boundary so /shared/finance does NOT match
         # /shared/finance_other. Either an exact match or the prefix
