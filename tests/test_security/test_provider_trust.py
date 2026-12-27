@@ -78,10 +78,21 @@ def test_malformed_config_falls_back_to_defaults(tmp_path):
 
 
 def test_shipped_module_has_no_deployer_pii():
+    """The shipped module must not contain the deployer's own PII.
+
+    Private strings are never listed here: put them, one per line, in a file outside the
+    repository and point SUPERTANKS_FORBIDDEN_STRINGS_FILE at it.
+    """
     import inspect
+    import os
+    import re
     src = inspect.getsource(pt)
-    for forbidden in ("Park", "Røyksund", "Varanesvegen", "5546"):
-        assert forbidden not in src
+    path = os.environ.get("SUPERTANKS_FORBIDDEN_STRINGS_FILE")
+    if path:
+        with open(path, encoding="utf-8") as fh:
+            private = [line.strip() for line in fh if line.strip()]
+        assert not [n for n, s in enumerate(private, 1) if s in src], "private string found in module"
+    assert not re.search(r"[\w.+-]+@(gmail|outlook|hotmail|msn|icloud|yahoo)\.", src)
     assert pt._extra_pii == []
 
 

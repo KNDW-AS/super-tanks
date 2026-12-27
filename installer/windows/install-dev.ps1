@@ -85,7 +85,7 @@ Say "Environment check"
 if (-not $SkipTests) {
   Say "Running unit tests (expect ~1,300 passed)"
   & $venvPy -m pytest -q --no-cov -p no:cacheprovider
-  if ($LASTEXITCODE -ne 0) { Warn "Some tests FAILED. Do not continue on a red suite: copy the output above and send it to William (billyxp@gmail.com)." }
+  if ($LASTEXITCODE -ne 0) { Warn "Some tests FAILED. Do not continue on a red suite: copy the output above into an issue at https://github.com/KNDW-AS/super-tanks/issues" }
   else { Ok "All tests passed" }
   Say "ZEF red-team baseline (report only)"
   & $venvPy -m scripts.zef_baseline --tier local-dev --report-only
