@@ -56,7 +56,7 @@ class TestEscalateToAeris:
         "Familie-middag i kveld",
         "Hjelp med lekser",
     ])
-    def test_emotional_or_family_messages_escalate(self, msg):
+    def test_emotional_or_personal_messages_escalate(self, msg):
         assert er.should_escalate_to_aeris(msg) is True
 
     @pytest.mark.parametrize("msg", [
@@ -75,8 +75,8 @@ class TestPrimaryResponder:
         assert er.primary_responder(
             "Fix the server, debug the code, check the logs") == "zeph"
 
-    def test_aeris_wins_when_more_family_triggers(self):
-        # Three family keywords: bedtime, story, birthday.
+    def test_aeris_wins_when_more_personal_triggers(self):
+        # Three personal keywords: bedtime, story, birthday.
         assert er.primary_responder(
             "Tell me a bedtime story for my birthday") == "aeris"
 
@@ -186,7 +186,7 @@ class TestVerifyOrDrop:
     def test_forged_sender_dropped(self, monkeypatch):
         from dataclasses import replace
         signed = self._signed_msg(monkeypatch)
-        forged = replace(signed, sender="william")  # claim admin
+        forged = replace(signed, sender="operator")  # claim admin
         assert er.verify_or_drop(forged) is None
 
     def test_none_input_returns_none(self):

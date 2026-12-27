@@ -4,13 +4,13 @@ core/memory/shadow_store.py
 Shadow Memory — git-inspired write governance for hierarchical memory.
 
 All agent writes go through shadow proposals instead of writing directly.
-William reviews and approves/rejects via cockpit or auto-approve rules.
+The operator reviews and approves/rejects via cockpit or auto-approve rules.
 
 Flow:
   Agent calls memory_store_hierarchical → creates shadow proposal
   → Auto-approve rules check (confidence, path sensitivity, TTL)
   → Pending proposals appear in cockpit "Shadow Review" tab
-  → William approves → merged into main memory tree
+  → the operator approves → merged into main memory tree
   → Or auto-approved after 24h if rules match
   → Or expired after ttl_days (default 7)
 """
@@ -168,7 +168,7 @@ def propose(
           and confidence >= 0.8
           and _is_agent_private(path, agent_id)):
         # Auto-approve high-confidence creates ONLY in the agent's own
-        # private namespace. The agent self-pollutes at worst; family
+        # private namespace. The agent self-pollutes at worst; shared
         # / system memory is never auto-mutated on agent assertion.
         auto_approve_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
         status = "pending"
@@ -239,7 +239,7 @@ def get_pending(limit: int = 50) -> List[Dict]:
         conn.close()
 
 
-def approve(branch_id: str, reviewed_by: str = "william") -> Dict[str, Any]:
+def approve(branch_id: str, reviewed_by: str = "operator") -> Dict[str, Any]:
     """Approve a shadow proposal and merge into main memory."""
     conn = _get_conn()
     try:
@@ -310,7 +310,7 @@ def approve(branch_id: str, reviewed_by: str = "william") -> Dict[str, Any]:
         conn.close()
 
 
-def reject(branch_id: str, reviewed_by: str = "william", reason: str = "") -> Dict[str, Any]:
+def reject(branch_id: str, reviewed_by: str = "operator", reason: str = "") -> Dict[str, Any]:
     """Reject a shadow proposal."""
     conn = _get_conn()
     try:

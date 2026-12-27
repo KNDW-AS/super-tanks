@@ -3,10 +3,10 @@ core/security/intel_sources/ha_health.py
 ==========================================
 Home Assistant health intel source — Aeris's self-healing eyes.
 
-Aeris is the family-facing agent. When the smart house misbehaves
+Aeris is the user-facing agent. When the smart house misbehaves
 (lights don't respond, scenes don't fire, approvals pile up), the
 operator notices because the LIGHTS DON'T TURN ON. By the time
-William opens Telegram to ask "what happened to the smart house" the
+The operator opens Telegram to ask "what happened to the smart house" the
 queue is already cold and the cause is hidden.
 
 This source emits structured Threats so Aeris's triage layer can:
@@ -19,7 +19,7 @@ Detectors:
   H1 ha_pending_stale       N+ home_assistant calls have been
                             sitting in approval_requests PENDING
                             for > T minutes (default 15). Almost
-                            always means William didn't see / didn't
+                            always means the operator didn't see / didn't
                             answer the GO-Gate Telegram. Aeris can
                             safely expire them so the queue doesn't
                             bloat.
@@ -58,7 +58,7 @@ APPROVAL_DB = _PROJECT_ROOT / "data" / "approval_requests.db"
 AUDIT_DB = _PROJECT_ROOT / "data" / "memory_audit.db"
 
 # Tunables. Conservative on purpose — Aeris should err on the side of
-# "ask William" if a finding is ambiguous.
+# "ask the operator" if a finding is ambiguous.
 STALE_PENDING_MINUTES = 15
 STALE_PENDING_THRESHOLD = 1     # any single stale HA call is a finding
 DENIED_BURST_THRESHOLD = 5      # ≥ 5 DENIED HA ops/hour to surface

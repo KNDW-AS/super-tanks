@@ -173,7 +173,7 @@ class TestA2AVerifyingWrapper:
             sender="aeris", recipient="zeph", message_type="request",
             timestamp="2024-01-01T00:00:00+00:00", correlation_id="c-good",
         ))
-        forged = replace(good, sender="william")  # signature won't verify
+        forged = replace(good, sender="operator")  # signature won't verify
         unsigned = A2AMessage(sender="zeph", recipient="aeris",
                               message_type="notify")
 

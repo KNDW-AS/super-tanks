@@ -4,14 +4,14 @@ core/security/threat_brief.py
 Zeph's threat triage layer.
 
 Sits between the threat scanner (which produces raw findings) and the
-operator (William, who only wants to be paged for things he must
+operator (who only wants to be paged for things he must
 actually decide). Zeph reads the raw findings, sanitises them through
 ZEF, and decides for each one:
 
     AUTO_ACT          — pre-approved template applies → execute it
     AUTO_ACKNOWLEDGE  — LOW severity, no template needed → log
-    PROPOSE           — Zeph suggests an action but William must say yes
-    ESCALATE_NOW      — page William immediately
+    PROPOSE           — Zeph suggests an action but the operator must say yes
+    ESCALATE_NOW      — page the operator immediately
 
 Each decision is itself audited with a chained-HMAC row (re-using
 R-12), so a compromised Zeph that "loses" a CRITICAL threat or
@@ -111,7 +111,7 @@ def _sanitise_threat(threat: Threat) -> bool:
     A BLOCK doesn't mean we drop the threat — it means we MUST NOT
     feed the content into Zeph's LLM context. The threat is still
     triaged, but its rationale is stripped to source+severity only,
-    and it's force-escalated to William so he reviews the raw text
+    and it's force-escalated to the operator so he reviews the raw text
     himself.
     """
     try:
@@ -153,7 +153,7 @@ def _default_engine(threat: Threat) -> TriageDecision:
       2. tampered chain    → ESCALATE_NOW (P4/P5 already self-acted)
       3. LOW severity      → AUTO_ACKNOWLEDGE
       4. matching template → AUTO_ACT
-      5. otherwise         → PROPOSE (Zeph suggests, William decides)
+      5. otherwise         → PROPOSE (Zeph suggests, the operator decides)
     """
     if threat.severity == "CRITICAL":
         return TriageDecision(
@@ -184,7 +184,7 @@ def _default_engine(threat: Threat) -> TriageDecision:
         )
     return TriageDecision(
         threat=threat, verdict=TriageVerdict.PROPOSE,
-        rationale="no pre-approved template — Zeph proposes, William decides",
+        rationale="no pre-approved template — Zeph proposes, the operator decides",
     )
 
 

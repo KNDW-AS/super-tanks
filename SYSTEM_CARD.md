@@ -46,7 +46,7 @@ obligations should a system built on it be commercialised.
 
 - **Aeris (READ/CHAT, level 2):** smart-home reads + writes
   (`home_assistant`; the zone action applies per tool name, so every
-  `home_assistant` and `yale` call pauses for GO-Gate, reads included —
+  `home_assistant` and `smart_lock` call pauses for GO-Gate, reads included —
   layer 8), task list, memory hierarchy reads, weather, web
   search/browse, file reads under allowed roots, calculator, agent-to-agent
   messaging, push notifications.

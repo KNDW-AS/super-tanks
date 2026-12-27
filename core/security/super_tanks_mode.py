@@ -359,7 +359,7 @@ def extend_autonomous(extra_hours: int = 8) -> dict:
 # ── Night mode ──
 
 def record_interaction():
-    """Call when William interacts (Telegram, cockpit, etc.)."""
+    """Call when the operator interacts (Telegram, cockpit, etc.)."""
     global _last_interaction
     _last_interaction = time.time()
 

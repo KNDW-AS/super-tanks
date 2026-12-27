@@ -20,7 +20,7 @@ class TestChannelRouting:
     @pytest.mark.parametrize("source,expected", [
         ("webhook:external", True),
         ("ha_voice:kitchen", True),
-        ("http:william", True),
+        ("http:operator", True),
         # A2A is now treated as high-risk: agent-to-agent is the
         # primary route a compromised agent uses to attack the other.
         ("a2a:aeris", True),

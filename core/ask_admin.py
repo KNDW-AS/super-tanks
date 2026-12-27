@@ -910,7 +910,7 @@ def check_tool_permission_with_roles(
     policy_config: Dict[str, Any]
 ) -> Tuple[bool, str]:
     """
-    R5.1: Check permission based on family role and action class.
+    R5.1: Check permission based on user role and action class.
 
     Returns: (allowed, reason)
     """
@@ -971,7 +971,7 @@ def check_tool_permission_iron_link(
         return False, None, f"⛔ HIGH actions require SUPER_ADMIN. {role_reason}"
 
     # CO_ADMIN can do MEDIUM, but need Iron Link approval
-    # FAMILY 18+ can do MEDIUM, but need Iron Link approval
+    # A member role can do MEDIUM, but need Iron Link approval
 
     # Check for existing approved request (re-use)
     existing_approved = store.find_approved_request(tool_name, user_id, args)

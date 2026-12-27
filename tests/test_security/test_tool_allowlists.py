@@ -56,7 +56,7 @@ class TestIsToolAllowed:
 
 
 class TestAllowlistInvariants:
-    def test_known_agents_are_the_three_digital_children(self):
+    def test_known_agents_are_the_three_example_agents(self):
         assert (set(tool_allowlists.AGENT_ALLOWLISTS.keys())
                 == {"aeris", "zeph", "cody"})
 

@@ -127,9 +127,9 @@ class TestAuthRateLimit:
 
 class TestCreateUser:
     def test_creates_level_5_admin(self, user_db):
-        res = user_db.create_user(name="William", pin="1234", level=5, created_by="system")
+        res = user_db.create_user(name="Operator", pin="1234", level=5, created_by="system")
         assert res["success"] is True
-        assert res["user_id"] == "william"
+        assert res["user_id"] == "operator"
 
     def test_rejects_level_below_1(self, user_db):
         res = user_db.create_user(name="Test", pin="1", level=0, created_by="system")
@@ -140,8 +140,8 @@ class TestCreateUser:
         assert res["success"] is False
 
     def test_rejects_duplicate_user_id(self, user_db):
-        user_db.create_user(name="William", pin="1234", level=5, created_by="system")
-        res = user_db.create_user(name="William", pin="9999", level=5, created_by="system")
+        user_db.create_user(name="Operator", pin="1234", level=5, created_by="system")
+        res = user_db.create_user(name="Operator", pin="9999", level=5, created_by="system")
         assert res["success"] is False
         assert "exists" in res["error"]
 
@@ -150,15 +150,15 @@ class TestCreateUser:
         assert res["user_id"] == "big_bird"
 
     def test_pin_is_never_stored_plaintext(self, user_db, tmp_path):
-        user_db.create_user(name="William", pin="supersecret", level=5, created_by="system")
+        user_db.create_user(name="Operator", pin="supersecret", level=5, created_by="system")
         raw = (tmp_path / "users.db").read_bytes()
         assert b"supersecret" not in raw
 
     def test_permitted_entities_serialized_as_json(self, user_db):
         user_db.create_user(name="Kid", pin="1", level=1, created_by="system",
-                            permitted_entities=["light.kid_room", "switch.fan"])
+                            permitted_entities=["light.guest_room", "switch.fan"])
         user = user_db.get_user("kid")
-        assert user["permitted_entities"] == ["light.kid_room", "switch.fan"]
+        assert user["permitted_entities"] == ["light.guest_room", "switch.fan"]
 
 
 class TestGetUser:
@@ -327,8 +327,8 @@ class TestValidateSession:
         assert seed_admin.validate_session(None) is None  # type: ignore[arg-type]
 
     def test_expired_session_returns_none(self, user_db, monkeypatch):
-        user_db.create_user(name="William", pin="1234", level=5, created_by="system")
-        sid = user_db.authenticate("william", "1234", ttl_hours=1)["session_id"]
+        user_db.create_user(name="Operator", pin="1234", level=5, created_by="system")
+        sid = user_db.authenticate("operator", "1234", ttl_hours=1)["session_id"]
 
         # Backdate expires_at to the past.
         conn = user_db._get_conn()
@@ -343,8 +343,8 @@ class TestValidateSession:
         assert user_db.validate_session(sid) is None
 
     def test_expired_session_is_purged_on_check(self, user_db):
-        user_db.create_user(name="William", pin="1234", level=5, created_by="system")
-        sid = user_db.authenticate("william", "1234")["session_id"]
+        user_db.create_user(name="Operator", pin="1234", level=5, created_by="system")
+        sid = user_db.authenticate("operator", "1234")["session_id"]
         # Make it expired.
         conn = user_db._get_conn()
         try:
@@ -367,8 +367,8 @@ class TestValidateSession:
         assert row is None
 
     def test_corrupt_expires_at_is_deleted(self, user_db):
-        user_db.create_user(name="William", pin="1234", level=5, created_by="system")
-        sid = user_db.authenticate("william", "1234")["session_id"]
+        user_db.create_user(name="Operator", pin="1234", level=5, created_by="system")
+        sid = user_db.authenticate("operator", "1234")["session_id"]
         conn = user_db._get_conn()
         try:
             conn.execute("UPDATE st_sessions SET expires_at='not a date' WHERE session_id=?",
@@ -389,9 +389,9 @@ class TestRevokeSession:
         assert seed_admin.revoke_session("ghost") is False
 
     def test_other_sessions_unaffected(self, user_db):
-        user_db.create_user(name="William", pin="1234", level=5, created_by="system")
-        a = user_db.authenticate("william", "1234")["session_id"]
-        b = user_db.authenticate("william", "1234")["session_id"]
+        user_db.create_user(name="Operator", pin="1234", level=5, created_by="system")
+        a = user_db.authenticate("operator", "1234")["session_id"]
+        b = user_db.authenticate("operator", "1234")["session_id"]
         user_db.revoke_session(a)
         assert user_db.validate_session(a) is None
         assert user_db.validate_session(b) is not None
@@ -399,9 +399,9 @@ class TestRevokeSession:
 
 class TestPurgeExpiredSessions:
     def test_removes_only_expired(self, user_db):
-        user_db.create_user(name="William", pin="1234", level=5, created_by="system")
-        live = user_db.authenticate("william", "1234")["session_id"]
-        expired = user_db.authenticate("william", "1234")["session_id"]
+        user_db.create_user(name="Operator", pin="1234", level=5, created_by="system")
+        live = user_db.authenticate("operator", "1234")["session_id"]
+        expired = user_db.authenticate("operator", "1234")["session_id"]
         conn = user_db._get_conn()
         try:
             past = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()

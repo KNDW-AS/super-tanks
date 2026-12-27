@@ -166,7 +166,7 @@ class TestA2ASigning:
     def test_tampered_sender_fails_verification(self, fresh_key):
         signed = agent_identity.sign_a2a_message(self._msg(sender="aeris"))
         from dataclasses import replace
-        forged = replace(signed, sender="william")  # claim to be admin
+        forged = replace(signed, sender="operator")  # claim to be admin
         assert agent_identity.verify_a2a_message(forged) is False
 
     def test_tampered_payload_fails_verification(self, fresh_key):

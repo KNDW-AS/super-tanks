@@ -5,9 +5,9 @@ Pre-approved Zeph response templates.
 
 Zeph is the technical agent. When the threat scanner finds something,
 Zeph triages it. For routine cases, Zeph applies a PRE-APPROVED
-template — a deterministic action that William has signed off on
+template — a deterministic action that the operator has signed off on
 ahead of time. Anything outside the template registry escalates to
-William.
+the operator.
 
 Why templates and not "let Zeph decide"?
 
@@ -38,7 +38,7 @@ Templates MAY:
   - log / acknowledge
   - record a trust event (via _TrustAuthority)
   - re-baseline ZEF (it's reversible)
-  - notify William (informational, not "for approval")
+  - notify the operator (informational, not "for approval")
 
 Adding a template is a code change with a PR — that's the operator
 control point. The runtime cannot add templates dynamically.
@@ -82,7 +82,7 @@ def _t_rebaseline_minor_zef_drift(threat: Threat) -> str:
     """ZEF block_rate or warn_rate slipped MEDIUM (small margin).
     Re-baseline against the current upstream tier so the gate doesn't
     block AUTONOMOUS forever on a tiny shift. CRITICAL drifts do NOT
-    take this path — they escalate to William.
+    take this path — they escalate to the operator.
     """
     metric = threat.details.get("metric", "")
     # Only act on block_rate / warn_rate slippage. FPR slippage means

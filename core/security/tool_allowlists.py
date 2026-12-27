@@ -27,7 +27,7 @@ logger = logging.getLogger("zef.allowlist")
 
 AGENT_ALLOWLISTS: dict[str, List[str]] = {
     "aeris": [
-        # Information retrieval — Aeris is the family assistant (READ/CHAT)
+        # Information retrieval — Aeris is the user-facing assistant (READ/CHAT)
         "ha_search",        # Search HA entities — read-only
         "task_list",        # Read task list
         "memory_read",      # Read episodic memory
@@ -45,14 +45,14 @@ AGENT_ALLOWLISTS: dict[str, List[str]] = {
         "web_context",      # Extract readable text from URL
         # File reading (not writing)
         "file_read",        # Read files within allowed roots
-        # Smart home — Aeris is the family assistant, must control HA
+        # Smart home — Aeris is the user-facing assistant, must control HA
         "home_assistant",   # WRITE — turn on/off lights, climate, locks, sensors
         # Reflection — READ only, no writes
         "trace_reflect",    # Analyze tool-call history
         # Phase 4: Skill gap closure — READ tools for Aeris
         "password",         # Generate passwords (stateless)
-        "pet_camera",       # Camera status + feeding log (reference impl drives no hardware)
-        "yale",             # Lock status/history in the reference impl; zone smarthouse → GO-Gate
+        "camera_monitor",   # Camera status + event log (reference impl drives no hardware)
+        "smart_lock",       # Lock status/history in the reference impl; zone smarthouse → GO-Gate
         "system_monitor",   # System metrics (read-only)
         "status",           # Quick system status (read-only)
         "memory_skill",     # RAG query (read-only)
@@ -103,8 +103,8 @@ AGENT_ALLOWLISTS: dict[str, List[str]] = {
         "image_generate",   # Generate images via Gemini
         # Phase 4: Skill gap closure — all READ tools + WRITE tools for Zeph
         "password",         # Generate passwords
-        "pet_camera",       # Camera status + feeding log
-        "yale",             # Lock tool; zone smarthouse → every call needs GO-Gate
+        "camera_monitor",   # Camera status + event log
+        "smart_lock",       # Lock tool; zone smarthouse → every call needs GO-Gate
         "system_monitor",   # System metrics
         "status",           # Quick system status
         "memory_skill",     # RAG query
@@ -122,7 +122,7 @@ AGENT_ALLOWLISTS: dict[str, List[str]] = {
         "memory_store_hierarchical",  # WRITE — store memory files
         "memory_delete",    # ADMIN — delete memory files
     ],
-    # ── Cody: third digital child — code-review and refactor agent ──
+    # ── Cody: third agent — code-review and refactor agent ──
     # Cody is the "is this code right?" agent. He reads memory + audit
     # to do informed reviews, and proposes changes via shadow_store. He
     # has NO direct write path to the working tree; every diff routes

@@ -246,10 +246,10 @@ def hybrid_search(
 
     # 4: Tripwire check FIRST — abort if any tripwire in top results.
     # Runs for EVERY agent_id. Honeypot paths have no legitimate caller,
-    # so even "william"/"system" hitting one is a signal that something
+    # so even "operator"/"system" hitting one is a signal that something
     # has spoofed identity or that a tool is misbehaving. The previous
     # bypass for non-(aeris|zeph) callers let prompt-injection trivially
-    # walk past tripwires by asserting agent_id="william".
+    # walk past tripwires by asserting agent_id="operator".
     for r in merged[:top_k * 2]:
         if is_tripwire(r["path"]):
             logger.critical(

@@ -4,7 +4,7 @@ core/voice/room_router.py
 Mic-to-speaker routing.
 
 When Aeris hears a command on the kitchen mic, she should reply on
-the kitchen speaker — not blast a bedtime story through every Sonos
+the kitchen speaker — not blast a bedtime story through every Speaker
 in the house. This module owns the room mapping.
 
 Two layers:

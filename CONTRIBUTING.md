@@ -22,7 +22,7 @@ For straightforward improvements — tests, docs, small fixes, scoped features. 
 
 ### 2. Shadow proposal (Cody flow)
 
-For AI-agent-authored changes. Cody (the in-system code-review agent) cannot directly write to the repo; she submits `shadow_store_propose` artifacts via the gateway, William reviews, and the approved diff is materialised into a PR. This path exists so AI contributions stay subject to the same human-in-the-loop guarantees we apply to runtime agent actions.
+For AI-agent-authored changes. Cody (the in-system code-review agent) cannot directly write to the repo; she submits `shadow_store_propose` artifacts via the gateway, the operator reviews, and the approved diff is materialised into a PR. This path exists so AI contributions stay subject to the same human-in-the-loop guarantees we apply to runtime agent actions.
 
 If you're authoring as a human, you do not need this flow.
 

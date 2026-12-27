@@ -40,7 +40,7 @@ Previously documented but not present in this repository.
   every call (one approval = one execution of the identical call). Map your tools with `tool_zones.set_tool_zone(...)`.
 - These tools now pause for GO-Gate on every call, reads included (the zone
   action is per tool name; one approval = one execution):
-  `home_assistant`, `yale`
+  `home_assistant`, `smart_lock`
   (physical actuation); `file_write`, `memory_store`,
   `memory_store_hierarchical`, `memory_tools`, `memory_consolidate`,
   `shadow_store_propose`; `image_generate`; `shell_exec`, `python_exec`,

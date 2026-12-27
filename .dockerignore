@@ -5,8 +5,8 @@ __pycache__
 venv/
 data/*.db
 data/vector_db/
-memory/hierarchical/family/
-memory/hierarchical/william/
+memory/hierarchical/shared/
+memory/hierarchical/operator/
 quarantine/
 *.log
 .pytest_cache

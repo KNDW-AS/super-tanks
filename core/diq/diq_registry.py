@@ -278,11 +278,11 @@ def bootstrap() -> None:
     from tools.diq.password_diq import Password
     register_tool(Password())
 
-    from tools.diq.pet_camera_diq import PetCamera
-    register_tool(PetCamera())
+    from tools.diq.camera_monitor_diq import CameraMonitor
+    register_tool(CameraMonitor())
 
-    from tools.diq.yale_diq import Yale
-    register_tool(Yale())
+    from tools.diq.smart_lock_diq import SmartLock
+    register_tool(SmartLock())
 
     from tools.diq.system_monitor_diq import SystemMonitor
     register_tool(SystemMonitor())

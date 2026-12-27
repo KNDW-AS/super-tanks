@@ -3,14 +3,14 @@ core/security/aeris_response_templates.py
 ==========================================
 Aeris's pre-approved response templates.
 
-Mirrors zeph_response_templates.py but for the FAMILY-FACING domain:
+Mirrors zeph_response_templates.py but for the USER-FACING domain:
 Home Assistant, daily life, smart home automation. Templates here are
-the ones Aeris is authorised to fire without William's say-so.
+the ones Aeris is authorised to fire without the operator's say-so.
 
 Same contract: each template is a (applies_to, execute) pair vetted
 in code review. Templates may NOT:
   - delete/rename HA entities (could break automations)
-  - mint or rotate HA tokens (requires William)
+  - mint or rotate HA tokens (requires the operator)
   - restart HA itself (operational risk)
   - issue any HA write outside the approval queue (bypass)
 
@@ -47,7 +47,7 @@ def _t_clear_stale_ha_approvals(threat: Threat) -> str:
 
     Uses ApprovalStore.expire_old_requests which only flips rows
     whose expires_at has already passed. That means Aeris is doing
-    nothing William didn't already opt into when the original GO-Gate
+    nothing the operator didn't already opt into when the original GO-Gate
     request was created with its TTL — Aeris just makes sure the
     queue doesn't bloat indefinitely waiting for cron to notice.
 

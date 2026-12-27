@@ -26,7 +26,7 @@ def audit(tmp_path, monkeypatch):
 class TestLogAccess:
     def test_single_entry_round_trip(self, audit):
         audit.log_access(
-            agent_id="aeris", operation="READ", path="/family/preferences",
+            agent_id="aeris", operation="READ", path="/shared/preferences",
             detail_level=2, mode="autonomous", accessible=True,
             conversation_id="conv-1", trajectory="lookup",
         )
@@ -35,7 +35,7 @@ class TestLogAccess:
         r = rows[0]
         assert r["agent_id"] == "aeris"
         assert r["operation"] == "READ"
-        assert r["path"] == "/family/preferences"
+        assert r["path"] == "/shared/preferences"
         assert r["accessible"] == 1
         assert r["mode"] == "autonomous"
         assert r["conversation_id"] == "conv-1"
@@ -70,7 +70,7 @@ class TestLogAccess:
     def test_tripwire_event_stored_with_negative_detail(self, audit):
         # access_control writes detail_level=-1 for tripwires.
         audit.log_access(agent_id="zeph", operation="TRIPWIRE_ACCESS",
-                         path="/william/secrets", detail_level=-1,
+                         path="/operator/secrets", detail_level=-1,
                          accessible=False)
         r = audit.get_recent_access()[0]
         assert r["detail_level"] == -1

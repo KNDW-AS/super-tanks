@@ -90,7 +90,7 @@ class TestChainEnd2End:
         conn.execute(
             "INSERT INTO log (ts, agent, op, hmac) "
             "VALUES (?, ?, ?, ?)",
-            ("forged-ts", "william", "ADMIN", "deadbeef" * 8))
+            ("forged-ts", "operator", "ADMIN", "deadbeef" * 8))
         conn.commit()
         # The forged row's hmac doesn't match what the chain expects.
         first_bad = ac.verify_chain(conn, "log", ["ts", "agent", "op"])
@@ -120,7 +120,7 @@ class TestAuditLogIntegration:
         for i in range(4):
             audit_log.log_access(
                 agent_id="aeris", operation="READ",
-                path=f"/family/preferences/{i}",
+                path=f"/shared/preferences/{i}",
             )
         assert audit_log.verify_audit_chain() is None
 
@@ -132,10 +132,10 @@ class TestAuditLogIntegration:
         monkeypatch.setattr(audit_log, "_initialised", False)
 
         audit_log.log_access(agent_id="aeris", operation="WRITE",
-                             path="/family/preferences/lighting",
+                             path="/shared/preferences/lighting",
                              accessible=False)
         audit_log.log_access(agent_id="aeris", operation="READ",
-                             path="/family/preferences/lighting")
+                             path="/shared/preferences/lighting")
         # Attacker rewrites the WRITE row's `accessible` field to hide
         # the denial.
         conn = sqlite3.connect(str(audit_log.DB_PATH))
@@ -232,7 +232,7 @@ class TestCheckpoint:
         conn.execute("DELETE FROM log WHERE id=3")
         conn.execute(
             "INSERT INTO log (ts, agent, op, hmac) VALUES (?, ?, ?, ?)",
-            ("forged", "william", "ADMIN", "deadbeef" * 8))
+            ("forged", "operator", "ADMIN", "deadbeef" * 8))
         conn.commit()
         res = ac.verify_checkpoint(conn, "log", ["ts", "agent", "op"])
         assert res.ok is False

@@ -38,7 +38,7 @@ A useful report contains:
 - **Within 30 days:** initial assessment with severity (Critical / High /
   Medium / Low) using a local adaptation of CVSS that weights *agentic
   blast radius* (can the bypass let one agent gain another's tool surface?
-  Cross trust boundaries? Reach the smart home?).
+  Cross trust boundaries? Reach the home-automation example?).
 - **Within 90 days for Critical/High:** patched release + advisory.
 
 We will credit reporters in the advisory unless you request anonymity.

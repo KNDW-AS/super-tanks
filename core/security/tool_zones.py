@@ -39,7 +39,7 @@ class Zone(str, Enum):
     FILESYSTEM_RO = "filesystem_ro"   # read local files / memory / status
     NETWORK_READ = "network_read"     # read-only network (public or LAN), pure compute
     TASKS = "tasks"                   # the agents' own task list
-    AGENT_COMMS = "agent_comms"       # signed A2A messages, household notifications
+    AGENT_COMMS = "agent_comms"       # signed A2A messages, user notifications
     SMARTHOUSE = "smarthouse"         # physical actuation: locks, climate, lights
     FILESYSTEM_RW = "filesystem_rw"   # write files / memory
     NETWORK_WRITE = "network_write"   # outbound side effects (send, post, generate)
@@ -60,14 +60,14 @@ class ZoneAction(str, Enum):
 #   Reading, pure computation and the agents' own bookkeeping do not.
 #   - home_assistant: can switch lights, climate and locks → SMARTHOUSE
 #     (GO-Gate).
-#   - yale: the reference implementation only reads lock status and
+#   - smart_lock: the reference implementation only reads lock status and
 #     history, but the name maps to lock hardware and this repo ships no
 #     implementation, so it defaults to SMARTHOUSE (GO-Gate). A
-#     deployment whose `yale` is provably read-only can re-map it.
-#   - pet_camera: the reference implementation reads camera status and
-#     keeps an in-memory feeding log; it drives no hardware → NETWORK_READ.
+#     deployment whose `smart_lock` is provably read-only can re-map it.
+#   - camera_monitor: the reference implementation reads camera status and
+#     keeps an in-memory event log; it drives no hardware → NETWORK_READ.
 #   - ha_search / ha_config: read Home Assistant state only → NETWORK_READ.
-#   - notify_home: pushes a message/TTS to household devices; no state
+#   - notify_home: pushes a message/TTS to connected devices; no state
 #     change beyond the notification → AGENT_COMMS (allow).
 #   - task_add / task_done / task_list: the agents' own task list, no
 #     execution path → TASKS (allow).
@@ -101,7 +101,7 @@ TOOL_ZONES: Dict[str, Zone] = {
     "password": Zone.NETWORK_READ,
     "ha_search": Zone.NETWORK_READ,
     "ha_config": Zone.NETWORK_READ,
-    "pet_camera": Zone.NETWORK_READ,
+    "camera_monitor": Zone.NETWORK_READ,
     # tasks
     "task_list": Zone.TASKS,
     "task_add": Zone.TASKS,
@@ -112,7 +112,7 @@ TOOL_ZONES: Dict[str, Zone] = {
     "notify_home": Zone.AGENT_COMMS,
     # smarthouse (physical actuation)
     "home_assistant": Zone.SMARTHOUSE,
-    "yale": Zone.SMARTHOUSE,
+    "smart_lock": Zone.SMARTHOUSE,
     # filesystem_rw
     "file_write": Zone.FILESYSTEM_RW,
     "memory_store": Zone.FILESYSTEM_RW,

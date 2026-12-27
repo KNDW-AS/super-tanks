@@ -20,7 +20,7 @@ exercise the whole flow deterministically.
 
 handle_transcript() is the single public entry point. The voice
 runtime (HA-Voice satellite, Wyoming receiver, whatever the operator
-runs on Z620) calls it once per finalised transcript. handle_transcript
+runs on the primary host) calls it once per finalised transcript. handle_transcript
 returns a VoiceResponse describing what was said in reply and which
 speaker entity it was sent to — used for tests + the morning Telegram
 digest, and as the audit record.
@@ -95,7 +95,7 @@ async def handle_transcript(
     # Critical commands NEVER bypass GO-Gate, regardless of trust. We
     # don't enqueue the approval here — the pipeline signals it on
     # the response, and the higher-level voice runtime is responsible
-    # for routing the GO-Gate handshake to William's Telegram (or
+    # for routing the GO-Gate handshake to the operator's Telegram (or
     # another approval channel). Acting now without that handshake is
     # exactly the "TV played a command" bypass we're guarding against.
     if intent.requires_go_gate:

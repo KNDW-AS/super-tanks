@@ -1,8 +1,8 @@
-# Super Tanks Family Configuration Template
-# Copy to family_config.yaml and fill in your values.
+# Super Tanks Deployment Configuration Template
+# Copy to deployment_config.yaml and fill in your values.
 # This file is NEVER sent anywhere — it stays on your machine.
 
-# Languages used in your household (for emergency keywords, UI, etc.)
+# Languages used in your deployment (for emergency keywords, UI, etc.)
 languages:
   - en
   - no
@@ -21,7 +21,7 @@ souls:
   aeris:
     description: |
       Warm and patient. Speaks simply with younger users.
-      Knows the household routines. Family assistant.
+      Knows the deployment's routines. User-facing assistant.
   zeph:
     description: |
       Precise and cautious. Silent guardian.

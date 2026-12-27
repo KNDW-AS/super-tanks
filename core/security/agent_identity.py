@@ -139,7 +139,7 @@ def configure_key_file(path: Path) -> None:
 # A2AMessage instances flow between agents over the A2A channel. Without
 # a signature, the receiver has no way to verify that `sender` matches
 # the agent that actually emitted the message — a prompt-injected agent
-# could forge `sender="william"` and trigger downstream privilege.
+# could forge `sender="operator"` and trigger downstream privilege.
 #
 # These helpers operate on the immutable A2AMessage dataclass: signing
 # produces a new instance with the `signature` field populated, and

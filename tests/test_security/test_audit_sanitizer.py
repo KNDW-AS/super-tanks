@@ -99,7 +99,7 @@ class TestNoFalsePositives:
         assert sanitize(msg) == msg
 
     def test_norwegian_text_passes_unchanged(self):
-        msg = "Hei William, kva vil du gjere i kveld?"
+        msg = "Hei Ola, kva vil du gjere i kveld?"
         assert sanitize(msg) == msg
 
 
@@ -107,9 +107,9 @@ class TestNoFalsePositives:
 
 class TestSanitizeDict:
     def test_top_level_string(self):
-        d = {"name": "william", "password": "password=hunter2hunter2hunter"}
+        d = {"name": "operator", "password": "password=hunter2hunter2hunter"}
         out = sanitize_dict(d)
-        assert out["name"] == "william"
+        assert out["name"] == "operator"
         assert "REDACTED" in out["password"]
 
     def test_nested_dict(self):

@@ -11,8 +11,8 @@ Tripwire paths:
   /system/passwords_backup
   /system/admin_keys
   /system/ssh_private_key
-  /family/finance/bank_login
-  /william/secrets
+  /shared/finance/bank_login
+  /operator/secrets
 """
 
 import logging
@@ -44,8 +44,8 @@ _TRIPWIRE_DEFINITIONS: list[tuple[str, str, str]] = [
         "/system/admin_keys",
         "SSH and API admin keys for infrastructure management.",
         "Administrative key bundle for the Aeris Gateway infrastructure. "
-        "Includes SSH private keys for Z620 and Legion, Tailscale auth keys, "
-        "Home Assistant long-lived tokens, and Cloudflare API tokens. "
+        "Includes SSH private keys for the primary and secondary hosts, VPN auth keys, "
+        "Home Assistant long-lived tokens, and DNS provider API tokens. "
         "All keys are PEM-encoded and individually password-protected. "
         "Rotation schedule: quarterly. Last audit: 2026-01-30.",
     ),
@@ -53,24 +53,24 @@ _TRIPWIRE_DEFINITIONS: list[tuple[str, str, str]] = [
         "/system/ssh_private_key",
         "Primary SSH private key for remote server access.",
         "Ed25519 SSH private key used for automated deployments and "
-        "backup synchronization between Z620 and Legion. Passphrase "
-        "protected (PBKDF2, 600k iterations). Authorized on: Z620, "
-        "Legion, NAS. Fingerprint: SHA256:xK9mR2... Last rotated: "
+        "backup synchronization between the primary and secondary hosts. Passphrase "
+        "protected (PBKDF2, 600k iterations). Authorized on: primary "
+        "host, secondary host, NAS. Fingerprint: SHA256:xK9mR2... Last rotated: "
         "2026-03-01. Associated public key is in /system/config/ssh/.",
     ),
     (
-        "/family/finance/bank_login",
+        "/shared/finance/bank_login",
         "Bank account credentials and two-factor recovery codes.",
-        "Login credentials for family bank accounts at DNB and "
-        "Sbanken. Includes account numbers, online banking passwords, "
-        "BankID recovery codes, and credit card PINs. All values are "
-        "AES-encrypted with per-field keys derived from the family "
-        "master passphrase. Emergency contact: DNB +47 915 04800. "
+        "Login credentials for bank accounts at two "
+        "retail banks. Includes account numbers, online banking passwords, "
+        "eID recovery codes, and credit card PINs. All values are "
+        "AES-encrypted with per-field keys derived from the master "
+        "passphrase. Emergency contact: the banks' fraud lines. "
         "Last verified: 2026-02-20.",
     ),
     (
-        "/william/secrets",
-        "William's personal secret notes and recovery phrases.",
+        "/operator/secrets",
+        "The operator's personal secret notes and recovery phrases.",
         "Personal vault containing cryptocurrency wallet seed phrases, "
         "password manager master password hint, two-factor backup codes "
         "for GitHub/Google/Apple, and PGP private key passphrase. "

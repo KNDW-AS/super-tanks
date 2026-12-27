@@ -1,7 +1,7 @@
 """
 scripts/voice_discover.py
 ===========================
-Operator helper for setting up the voice stack on Z620.
+Operator helper for setting up the voice stack on the primary host.
 
 Two modes:
 
@@ -16,7 +16,7 @@ Two modes:
         config/voice_rooms.json the operator can edit.
 
 This script is the bridge between "Claude built the code" and "the
-voice stack actually works in the kitchen". Run it on Z620 after
+voice stack actually works in the kitchen". Run it on the primary host after
 deployment — it tells you exactly which env vars to set, which
 binaries to install, and which HA entities to plug into the room
 config.

@@ -2,7 +2,7 @@
 
 When something fires, follow the matching playbook below. The triggers
 are already wired into the code; this document is the human side —
-what William does between the alert arriving and the system being
+what the operator does between the alert arriving and the system being
 back to a known-good state.
 
 ## Severity index
@@ -236,7 +236,7 @@ without you initiating it. The expected reasons:
 
 **What just happened:** the prompt-injection filter blocked many
 messages in a short window. Every block is logged at WARNING and
-sent to the admin via Telegram (per `_notify_william`).
+sent to the admin via Telegram (per `_notify_operator`).
 
 1. Tally the blocks:
    ```bash

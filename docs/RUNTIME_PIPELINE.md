@@ -187,10 +187,10 @@ deployment — a tool cannot declare its own zone.
 | Zone | Action | Weight | Default tools | Why |
 |---|---|---|---|---|
 | `filesystem_ro` | allow | 1.0 | `file_read`, `memory_read*`, `memory_list_dir`, `memory_hierarchy_search`, `memory_skill`, `semantic_search`, `hybrid_search`, `self_inspect`, `trace_reflect`, `status`, `system_monitor` | read-only |
-| `network_read` | allow | 1.0 | `web_search`, `web_browse`, `web_context`, `weather_met`, `github_read`, `plan_task`, `calculator`, `password`, `ha_search`, `ha_config`, `pet_camera` | read-only network or pure compute. `password` is a stateless local generator; `pet_camera` (reference implementation) reads camera status and keeps an in-memory feeding log |
+| `network_read` | allow | 1.0 | `web_search`, `web_browse`, `web_context`, `weather_met`, `github_read`, `plan_task`, `calculator`, `password`, `ha_search`, `ha_config`, `camera_monitor` | read-only network or pure compute. `password` is a stateless local generator; `camera_monitor` (reference implementation) reads camera status and keeps an in-memory feeding log |
 | `tasks` | allow | 1.0 | `task_list`, `task_add`, `task_done` | the agents' own task list, no execution path |
-| `agent_comms` | allow | 1.0 | `a2a_send`, `a2a_receive`, `notify_home` | signed A2A messages; household notifications |
-| `smarthouse` | GO-Gate | 2.0 | `home_assistant`, `yale` | physical actuation (lights, climate, locks). The reference `yale` only reads status, but the name maps to lock hardware, so it is gated by default |
+| `agent_comms` | allow | 1.0 | `a2a_send`, `a2a_receive`, `notify_home` | signed A2A messages; user notifications |
+| `smarthouse` | GO-Gate | 2.0 | `home_assistant`, `smart_lock` | physical actuation (lights, climate, locks). The reference `smart_lock` only reads status, but the name maps to lock hardware, so it is gated by default |
 | `filesystem_rw` | GO-Gate | 1.5 | `file_write`, `memory_store`, `memory_store_hierarchical`, `memory_tools`, `memory_consolidate`, `shadow_store_propose` | durable writes |
 | `network_write` | GO-Gate | 2.0 | `image_generate` | data leaves the process with side effects |
 | `exec` | GO-Gate | 3.0 | `shell_exec`, `python_exec`, `code_edit` | code execution — there is no runtime sandbox |

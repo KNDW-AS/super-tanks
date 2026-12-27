@@ -46,7 +46,7 @@ class DIQHA(ABC):
 
     NOTE: The actual access policy is enforced by `tool_allowlists.py`,
     not by this contract. As of v3.2 both Aeris and Zeph have
-    `home_assistant` in their allowlists (Aeris is the family-facing
+    `home_assistant` in their allowlists (Aeris is the user-facing
     smart-home agent and must be able to control lights/locks/climate).
     The "Aeris READ_ONLY" line in this docstring earlier was a lie —
     a maintainer who "fixed" the allowlist to match would have broken

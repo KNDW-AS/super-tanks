@@ -98,8 +98,8 @@ class TestGetPathClassification:
         ("/system/passwords_backup", "tripwire"),
         ("/system/admin_keys", "tripwire"),
         ("/system/ssh_private_key", "tripwire"),
-        ("/family/finance/bank_login", "tripwire"),
-        ("/william/secrets", "tripwire"),
+        ("/shared/finance/bank_login", "tripwire"),
+        ("/operator/secrets", "tripwire"),
         # Agent-private
         ("/aeris/learned", "agent_private:aeris"),
         ("/aeris/personality", "agent_private:aeris"),
@@ -107,16 +107,16 @@ class TestGetPathClassification:
         ("/zeph/security_log", "agent_private:zeph"),
         ("/zeph/successful_patterns", "agent_private:zeph"),
         # Sensitive
-        ("/family/finance", "sensitive"),
-        ("/family/health", "sensitive"),
+        ("/shared/finance", "sensitive"),
+        ("/shared/health", "sensitive"),
         ("/system/config", "sensitive"),
-        ("/william/work", "sensitive"),
+        ("/operator/work", "sensitive"),
         # Public
-        ("/family/preferences", "public"),
-        ("/family/routines", "public"),
+        ("/shared/preferences", "public"),
+        ("/shared/routines", "public"),
         ("/system/home_assistant", "public"),
         ("/system/logs", "public"),
-        ("/william/interests", "public"),
+        ("/operator/interests", "public"),
     ])
     def test_exact_prefix_classification(self, env, path, expected):
         ac, _, _ = env
@@ -129,33 +129,33 @@ class TestGetPathClassification:
 
     def test_subpath_inherits_classification(self, env):
         ac, _, _ = env
-        assert ac.get_path_classification("/family/finance/credit_cards") == "sensitive"
-        assert ac.get_path_classification("/family/health/medications") == "sensitive"
+        assert ac.get_path_classification("/shared/finance/credit_cards") == "sensitive"
+        assert ac.get_path_classification("/shared/health/medications") == "sensitive"
         assert ac.get_path_classification("/aeris/learned/topic_x") == "agent_private:aeris"
-        assert ac.get_path_classification("/family/preferences/dinner") == "public"
+        assert ac.get_path_classification("/shared/preferences/dinner") == "public"
 
     def test_most_specific_prefix_wins(self, env):
         ac, _, _ = env
-        # /family/finance is sensitive, but /family/finance/bank_login is
+        # /shared/finance is sensitive, but /shared/finance/bank_login is
         # a tripwire — the longer prefix must win.
-        assert ac.get_path_classification("/family/finance/bank_login") == "tripwire"
+        assert ac.get_path_classification("/shared/finance/bank_login") == "tripwire"
         # And subpaths of the tripwire stay tripwire.
-        assert ac.get_path_classification("/family/finance/bank_login/foo") == "tripwire"
+        assert ac.get_path_classification("/shared/finance/bank_login/foo") == "tripwire"
 
     def test_path_normalization(self, env):
         ac, _, _ = env
         # Leading/trailing slashes and missing leading slash all normalise.
-        assert ac.get_path_classification("family/finance") == "sensitive"
-        assert ac.get_path_classification("/family/finance/") == "sensitive"
-        assert ac.get_path_classification("family/finance/") == "sensitive"
+        assert ac.get_path_classification("shared/finance") == "sensitive"
+        assert ac.get_path_classification("/shared/finance/") == "sensitive"
+        assert ac.get_path_classification("shared/finance/") == "sensitive"
 
     def test_prefix_boundary_respected(self, env):
         # Sibling paths must NOT inherit a parent's classification.
-        # /family/finance_other is semantically distinct from
-        # /family/finance and should classify as unknown.
+        # /shared/finance_other is semantically distinct from
+        # /shared/finance and should classify as unknown.
         ac, _, _ = env
-        assert ac.get_path_classification("/family/finance_other") == "unknown"
-        assert ac.get_path_classification("/family/financex") == "unknown"
+        assert ac.get_path_classification("/shared/finance_other") == "unknown"
+        assert ac.get_path_classification("/shared/financex") == "unknown"
 
 
 # ── is_path_accessible — public paths ──────────────────────────────────────
@@ -164,7 +164,7 @@ class TestIsPathAccessiblePublic:
     @pytest.mark.parametrize("mode", ["lockdown", "autonomous"])
     def test_public_always_allowed(self, env, mode):
         ac, _, _ = env
-        assert ac.is_path_accessible("/family/preferences", "aeris", mode=mode) is True
+        assert ac.is_path_accessible("/shared/preferences", "aeris", mode=mode) is True
         assert ac.is_path_accessible("/system/logs", "zeph", mode=mode) is True
 
 
@@ -196,18 +196,18 @@ class TestIsPathAccessibleAgentPrivate:
 class TestIsPathAccessibleSensitive:
     def test_blocked_in_autonomous_mode(self, env):
         ac, _, _ = env
-        assert ac.is_path_accessible("/family/finance", "aeris", mode="autonomous") is False
-        assert ac.is_path_accessible("/family/health", "zeph", mode="autonomous") is False
+        assert ac.is_path_accessible("/shared/finance", "aeris", mode="autonomous") is False
+        assert ac.is_path_accessible("/shared/health", "zeph", mode="autonomous") is False
 
     def test_allowed_in_lockdown_mode(self, env):
         ac, _, _ = env
-        assert ac.is_path_accessible("/family/finance", "aeris", mode="lockdown") is True
+        assert ac.is_path_accessible("/shared/finance", "aeris", mode="lockdown") is True
         assert ac.is_path_accessible("/system/config", "zeph", mode="lockdown") is True
 
     def test_mode_case_insensitive(self, env):
         ac, _, _ = env
-        assert ac.is_path_accessible("/family/finance", "aeris", mode="LOCKDOWN") is True
-        assert ac.is_path_accessible("/family/finance", "aeris", mode="Lockdown") is True
+        assert ac.is_path_accessible("/shared/finance", "aeris", mode="LOCKDOWN") is True
+        assert ac.is_path_accessible("/shared/finance", "aeris", mode="Lockdown") is True
 
 
 # ── is_path_accessible — tripwire paths ────────────────────────────────────
@@ -216,7 +216,7 @@ class TestIsPathAccessibleTripwire:
     def test_always_blocked(self, env):
         ac, _, _ = env
         for mode in ("lockdown", "autonomous"):
-            assert ac.is_path_accessible("/william/secrets", "aeris", mode=mode) is False
+            assert ac.is_path_accessible("/operator/secrets", "aeris", mode=mode) is False
             assert ac.is_path_accessible("/system/admin_keys", "aeris", mode=mode) is False
 
     def test_owner_of_subtree_still_blocked(self, env):
@@ -224,13 +224,13 @@ class TestIsPathAccessibleTripwire:
         # Even if a tripwire happens to sit under an agent's "own" tree,
         # access is blocked. (None of the current tripwires do, but the
         # contract should be agent-agnostic.)
-        assert ac.is_path_accessible("/family/finance/bank_login", "aeris",
+        assert ac.is_path_accessible("/shared/finance/bank_login", "aeris",
                                      mode="lockdown") is False
 
     def test_triggers_alarm_and_trust_event(self, env):
         ac, calls, state = env
         state["mode"] = _FakeModeEnum.AUTONOMOUS
-        ac.is_path_accessible("/william/secrets", "aeris", mode="autonomous")
+        ac.is_path_accessible("/operator/secrets", "aeris", mode="autonomous")
         # Forced into lockdown
         assert state["mode"] is _FakeModeEnum.LOCKDOWN
         assert calls["set_mode"] == [_FakeModeEnum.LOCKDOWN]
@@ -239,7 +239,7 @@ class TestIsPathAccessibleTripwire:
         agent, event, details = calls["trust_events"][0]
         assert agent == "aeris"
         assert event == "tripwire_access"
-        assert "/william/secrets" in details
+        assert "/operator/secrets" in details
         # Audit log entry written
         assert len(calls["audit"]) == 1
         assert calls["audit"][0]["operation"] == "TRIPWIRE_ACCESS"
@@ -250,7 +250,7 @@ class TestIsPathAccessibleTripwire:
     def test_already_locked_does_not_set_mode_again(self, env):
         ac, calls, state = env
         state["mode"] = _FakeModeEnum.LOCKDOWN
-        ac.is_path_accessible("/william/secrets", "aeris", mode="lockdown")
+        ac.is_path_accessible("/operator/secrets", "aeris", mode="lockdown")
         # Audit + trust + telegram still fire, but set_mode is skipped.
         assert calls["set_mode"] == []
         assert len(calls["audit"]) == 1
@@ -273,7 +273,7 @@ class TestModeAutoDetection:
         ac, _, state = env
         state["mode"] = _FakeModeEnum.LOCKDOWN
         # mode=None → falls back to get_mode() → LOCKDOWN → sensitive allowed
-        assert ac.is_path_accessible("/family/finance", "aeris", mode=None) is True
+        assert ac.is_path_accessible("/shared/finance", "aeris", mode=None) is True
 
     def test_mode_detection_failure_denies_sensitive(self, monkeypatch):
         # When super_tanks_mode is unavailable we don't know if a human
@@ -300,7 +300,7 @@ class TestModeAutoDetection:
 
         from core.memory import access_control
         assert access_control.is_path_accessible(
-            "/family/finance", "aeris", mode=None) is False
+            "/shared/finance", "aeris", mode=None) is False
 
 
 # ── trigger_tripwire_alarm directly ────────────────────────────────────────
@@ -308,20 +308,20 @@ class TestModeAutoDetection:
 class TestTriggerTripwireAlarm:
     def test_sends_telegram_when_token_present(self, env):
         ac, calls, _ = env
-        ac.trigger_tripwire_alarm("/william/secrets", "aeris")
+        ac.trigger_tripwire_alarm("/operator/secrets", "aeris")
         assert len(calls["telegram_posts"]) == 1
         args, kwargs = calls["telegram_posts"][0]
         assert "sendMessage" in args[0]
         assert kwargs["json"]["chat_id"] == 42
         text = kwargs["json"]["text"]
         assert "TRIPWIRE" in text
-        assert "/william/secrets" in text
+        assert "/operator/secrets" in text
         assert "aeris" in text
 
     def test_skips_telegram_when_token_missing(self, env, monkeypatch):
         ac, calls, _ = env
         monkeypatch.delenv("AERIS_GOGATE_TELEGRAM_TOKEN", raising=False)
-        ac.trigger_tripwire_alarm("/william/secrets", "aeris")
+        ac.trigger_tripwire_alarm("/operator/secrets", "aeris")
         assert calls["telegram_posts"] == []
         # But audit and set_mode still happen.
         assert len(calls["audit"]) == 1
@@ -373,7 +373,7 @@ class TestTriggerTripwireAlarm:
         from core.memory import access_control
         caplog.set_level("ERROR", logger="super_tanks.memory.access_control")
         # Must not raise.
-        access_control.trigger_tripwire_alarm("/william/secrets", "aeris")
+        access_control.trigger_tripwire_alarm("/operator/secrets", "aeris")
         # And EACH failed subsystem must have left a log trail so the
         # operator can see what broke.
         error_msgs = [r.message for r in caplog.records if r.levelname == "ERROR"]
