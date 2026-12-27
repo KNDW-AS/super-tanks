@@ -193,7 +193,7 @@ closes silently.
 
 The microphone hears, by default:
 
-- William, Karianne, David, Nicole — the household
+- The people who live in the household
 - Guests
 - Children imitating commands
 - TV ads ("Hey Aeris, buy the…")
