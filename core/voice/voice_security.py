@@ -4,10 +4,10 @@ core/voice/voice_security.py
 Voice-input security gates.
 
 Voice is THE attacker's loudest entry point. The same microphone that
-hears William also hears:
+hears the operator also hears:
 
-  - household guests
-  - small children imitating "Aeris, unlock the door"
+  - guests
+  - anyone imitating "Aeris, unlock the door"
   - TV ads ("Hey Aeris, buy the…")
   - audio deepfakes played from a phone
   - the neighbour shouting through a window
@@ -106,7 +106,7 @@ def vet_transcript(transcript: Transcript) -> VoiceIntent:
 
     The routing target is decided HERE (not later) so a compromised
     agent runtime can't second-guess routing. Aeris is the default
-    family-facing responder; clear technical/security cues route to
+    user-facing responder; clear technical/security cues route to
     Zeph via the same `escalation_rules.primary_responder` that
     governs text routing.
     """

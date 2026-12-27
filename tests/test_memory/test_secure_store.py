@@ -49,18 +49,18 @@ def secure(tmp_path, monkeypatch):
 
 class TestTripwireEnforcement:
     def test_read_tripwire_blocked_and_alarmed(self, secure):
-        result = secure.store.read("/william/secrets", "aeris")
+        result = secure.store.read("/operator/secrets", "aeris")
         assert result is None
-        assert secure.alarm_calls == [("/william/secrets", "aeris")]
+        assert secure.alarm_calls == [("/operator/secrets", "aeris")]
         assert any(a["operation"] == "READ_TRIPWIRE_BLOCKED"
                    for a in secure.audit_calls)
 
     def test_store_tripwire_blocked_and_alarmed(self, secure):
         result = secure.store.store(
-            "/william/secrets", "zeph",
+            "/operator/secrets", "zeph",
             l0_abstract="x", l1_overview="y", l2_full="z")
         assert result is None
-        assert secure.alarm_calls == [("/william/secrets", "zeph")]
+        assert secure.alarm_calls == [("/operator/secrets", "zeph")]
 
     def test_delete_tripwire_blocked_and_alarmed(self, secure):
         result = secure.store.delete("/system/admin_keys", "zeph")
@@ -74,51 +74,51 @@ class TestRbacEnforcement:
     def test_read_denied_by_access_control(self, secure):
         secure.fake_ac.is_path_accessible = lambda p, a, m: False
         # Seed a path the underlying store would otherwise return.
-        secure.raw.store("/family/finance/budget", "abs", "ov", {"x": 1})
-        assert secure.store.read("/family/finance/budget", "aeris") is None
+        secure.raw.store("/shared/finance/budget", "abs", "ov", {"x": 1})
+        assert secure.store.read("/shared/finance/budget", "aeris") is None
         assert any(a["operation"] == "READ_DENIED"
                    for a in secure.audit_calls)
 
     def test_store_denied(self, secure):
         secure.fake_ac.is_path_accessible = lambda p, a, m: False
         result = secure.store.store(
-            "/family/finance/budget", "aeris",
+            "/shared/finance/budget", "aeris",
             l0_abstract="x", l1_overview="y", l2_full="z")
         assert result is None
         # And the raw store really wasn't written to.
-        assert secure.raw.read("/family/finance/budget") is None
+        assert secure.raw.read("/shared/finance/budget") is None
 
     def test_delete_denied(self, secure):
-        secure.raw.store("/family/preferences/x", "abs", "ov", "z")
+        secure.raw.store("/shared/preferences/x", "abs", "ov", "z")
         secure.fake_ac.is_path_accessible = lambda p, a, m: False
-        assert secure.store.delete("/family/preferences/x", "aeris") is False
+        assert secure.store.delete("/shared/preferences/x", "aeris") is False
         # Underlying file still present.
-        assert secure.raw.read("/family/preferences/x") is not None
+        assert secure.raw.read("/shared/preferences/x") is not None
 
 
 # ── Audit logging ─────────────────────────────────────────────────────
 
 class TestAuditLogging:
     def test_read_logs_on_success(self, secure):
-        secure.raw.store("/family/preferences/x", "abs", "ov", "z")
-        secure.store.read("/family/preferences/x", "aeris")
+        secure.raw.store("/shared/preferences/x", "abs", "ov", "z")
+        secure.store.read("/shared/preferences/x", "aeris")
         ops = [a["operation"] for a in secure.audit_calls]
         assert "READ" in ops
 
     def test_write_logs_on_success(self, secure):
-        secure.store.store("/family/preferences/x", "aeris",
+        secure.store.store("/shared/preferences/x", "aeris",
                            l0_abstract="abs", l1_overview="ov", l2_full="z")
         ops = [a["operation"] for a in secure.audit_calls]
         assert "WRITE" in ops
 
     def test_delete_logs_on_success(self, secure):
-        secure.raw.store("/family/preferences/x", "abs", "ov", "z")
-        secure.store.delete("/family/preferences/x", "aeris")
+        secure.raw.store("/shared/preferences/x", "abs", "ov", "z")
+        secure.store.delete("/shared/preferences/x", "aeris")
         ops = [a["operation"] for a in secure.audit_calls]
         assert "DELETE" in ops
 
     def test_list_logs(self, secure):
-        secure.store.list_dir("/family/preferences", "aeris")
+        secure.store.list_dir("/shared/preferences", "aeris")
         ops = [a["operation"] for a in secure.audit_calls]
         assert "LIST" in ops
 
@@ -133,7 +133,7 @@ class TestAuditLogging:
         sys.modules["core.memory.audit_log"].log_access = \
             lambda **kw: (_ for _ in ()).throw(RuntimeError("audit down"))
         # Must not raise.
-        secure.store.read("/family/preferences/x", "aeris")
+        secure.store.read("/shared/preferences/x", "aeris")
 
 
 # ── list_dir / search filtering ──────────────────────────────────────
@@ -141,31 +141,31 @@ class TestAuditLogging:
 class TestListAndSearchFiltering:
     def test_list_dir_filters_tripwires_silently(self, secure):
         secure.raw.store("/system/admin_keys", "real", "real", "x")
-        secure.raw.store("/family/preferences/light", "ok", "ok", "x")
+        secure.raw.store("/shared/preferences/light", "ok", "ok", "x")
         items = secure.store.list_dir("/", "aeris")
         paths = [i["path"] for i in items]
         assert "/system/admin_keys" not in paths
-        assert "/family/preferences/light" in paths
+        assert "/shared/preferences/light" in paths
         # No alarm fires for a silent filter — alarm is only for direct
         # read attempts.
         assert secure.alarm_calls == []
 
     def test_list_dir_filters_inaccessible_paths(self, secure):
-        secure.fake_ac.is_path_accessible = lambda p, a, m: p.startswith("/family/preferences/")
-        secure.raw.store("/family/preferences/light", "ok", "ok", "x")
-        secure.raw.store("/family/finance/budget", "denied", "denied", "x")
+        secure.fake_ac.is_path_accessible = lambda p, a, m: p.startswith("/shared/preferences/")
+        secure.raw.store("/shared/preferences/light", "ok", "ok", "x")
+        secure.raw.store("/shared/finance/budget", "denied", "denied", "x")
         items = secure.store.list_dir("/", "aeris")
         paths = [i["path"] for i in items]
-        assert "/family/preferences/light" in paths
-        assert "/family/finance/budget" not in paths
+        assert "/shared/preferences/light" in paths
+        assert "/shared/finance/budget" not in paths
 
     def test_search_filters_tripwires(self, secure):
-        secure.raw.store("/william/secrets", "secret password", "ov", "x")
-        secure.raw.store("/family/preferences/auth", "password pref", "ov", "x")
+        secure.raw.store("/operator/secrets", "secret password", "ov", "x")
+        secure.raw.store("/shared/preferences/auth", "password pref", "ov", "x")
         hits = secure.store.search("password", "aeris")
         paths = [h["path"] for h in hits]
-        assert "/william/secrets" not in paths
-        assert "/family/preferences/auth" in paths
+        assert "/operator/secrets" not in paths
+        assert "/shared/preferences/auth" in paths
 
 
 # ── Module-level singleton ────────────────────────────────────────────

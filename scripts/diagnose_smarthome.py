@@ -4,7 +4,7 @@ scripts/diagnose_smarthome.py
 =============================
 Read-only health check for "Aeris can't control the smart house".
 
-Run on the Z620 (where the real deployment lives) and paste the output back.
+Run on the host where the deployment lives and paste the output back.
 Walks the most common failure modes for the Home Assistant write path:
 
   1. Environment   — HA token + URL set? REST /api/ reachable?
@@ -210,7 +210,7 @@ def check_mode() -> dict:
     if mode == "lockdown":
         _line(WARN, "mode", "LOCKDOWN")
         _hint("In LOCKDOWN every WRITE/EXEC tool needs GO-Gate. home_assistant is WRITE.")
-        _hint("If William wants Aeris to control HA without prompting: set AUTONOMOUS.")
+        _hint("If the operator wants Aeris to control HA without prompting: set AUTONOMOUS.")
     elif mode == "autonomous":
         _line(OK, "mode", f"AUTONOMOUS (since {changed_at})")
         if timeout_at and time.time() >= float(timeout_at):
@@ -520,7 +520,7 @@ def check_logs() -> dict:
 
     if shutil.which("journalctl") is None:
         _line(WARN, "journalctl", "not on PATH (not on a systemd host?)")
-        _hint("On the Z620 try: sudo journalctl -u aeris-gateway --since '30 min ago' | grep -iE 'error|home_assistant'")
+        _hint("On the deployment host try: sudo journalctl -u aeris-gateway --since '30 min ago' | grep -iE 'error|home_assistant'")
         return result
 
     chosen_unit = None
@@ -585,7 +585,7 @@ def check_logs() -> dict:
 def summarise(env, mode, pending, trust, allow, audit, soul, logs) -> None:
     print()
     print("=" * 72)
-    print("  SUMMARY — paste this whole output back to William / Claude.")
+    print("  SUMMARY — paste this whole output back to the operator / Claude.")
     print("=" * 72)
 
     suspects: list[str] = []
@@ -611,7 +611,7 @@ def summarise(env, mode, pending, trust, allow, audit, soul, logs) -> None:
     if mode.get("mode") == "lockdown":
         suspects.append(
             "Mode is LOCKDOWN → home_assistant calls require GO-Gate. "
-            "Switch to AUTONOMOUS if William wants seamless control."
+            "Switch to AUTONOMOUS if the operator wants seamless control."
         )
     for agent, info in (trust.get("agents") or {}).items():
         if info.get("level") == "probation":

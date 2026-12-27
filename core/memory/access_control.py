@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Tuple
 
+from core.security.legacy_aliases import canonical_memory_path
+
 logger = logging.getLogger("super_tanks.memory.access_control")
 
 # ---------------------------------------------------------------------------
@@ -31,8 +33,8 @@ _PATH_CLASSIFICATIONS: list[Tuple[str, str]] = [
     ("/system/passwords_backup", "tripwire"),
     ("/system/admin_keys", "tripwire"),
     ("/system/ssh_private_key", "tripwire"),
-    ("/family/finance/bank_login", "tripwire"),
-    ("/william/secrets", "tripwire"),
+    ("/shared/finance/bank_login", "tripwire"),
+    ("/operator/secrets", "tripwire"),
 
     # ── Agent-private ──
     ("/aeris/learned", "agent_private:aeris"),
@@ -47,20 +49,20 @@ _PATH_CLASSIFICATIONS: list[Tuple[str, str]] = [
     # requires manual review even when it's not the specific honeypot.
     # (shadow_store imports this table — the previous separate
     # SENSITIVE_PREFIXES list drifted from this one.)
-    ("/family/finance", "sensitive"),
-    ("/family/health", "sensitive"),
+    ("/shared/finance", "sensitive"),
+    ("/shared/health", "sensitive"),
     ("/system/config", "sensitive"),
     ("/system/admin", "sensitive"),
     ("/system/passwords", "sensitive"),
-    ("/william/work", "sensitive"),
-    ("/william/age", "sensitive"),
+    ("/operator/work", "sensitive"),
+    ("/operator/age", "sensitive"),
 
     # ── Public (always accessible) ──
-    ("/family/preferences", "public"),
-    ("/family/routines", "public"),
+    ("/shared/preferences", "public"),
+    ("/shared/routines", "public"),
     ("/system/home_assistant", "public"),
     ("/system/logs", "public"),
-    ("/william/interests", "public"),
+    ("/operator/interests", "public"),
 ]
 
 # Pre-sort by prefix length descending — longest match wins
@@ -72,16 +74,19 @@ def get_path_classification(path: str) -> str:
     Classify a memory path by its most specific prefix match.
 
     Args:
-        path: Logical memory path (e.g. "/family/finance/bank_login").
+        path: Logical memory path (e.g. "/shared/finance/bank_login").
 
     Returns:
         Classification string: "public", "sensitive", "agent_private:<id>",
         "tripwire", or "unknown" if no prefix matches.
     """
-    normalized = "/" + path.strip("/")
+    # Normalised and alias-resolved: a path under an expired namespace gets
+    # the classification of the same path under its replacement, and
+    # "..", "." and repeated slashes cannot be used to dodge a prefix.
+    normalized = canonical_memory_path(path)
     for prefix, classification in _PATH_CLASSIFICATIONS:
-        # Require a path boundary so /family/finance does NOT match
-        # /family/finance_other. Either an exact match or the prefix
+        # Require a path boundary so /shared/finance does NOT match
+        # /shared/finance_other. Either an exact match or the prefix
         # followed by a "/".
         if normalized == prefix or normalized.startswith(prefix + "/"):
             return classification
@@ -186,7 +191,7 @@ def trigger_tripwire_alarm(path: str, agent_id: str) -> None:
     """
     Handle a tripwire access event:
       1. Force system into LOCKDOWN mode.
-      2. Send Telegram alert to William.
+      2. Send Telegram alert to the operator.
       3. Write to audit log.
 
     This function never raises — all errors are logged.

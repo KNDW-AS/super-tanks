@@ -260,7 +260,7 @@ def scan_message(message: str, source: str = "unknown") -> FilterResult:
             "🛡️ ZEF BLOCKED injection attempt from %s: %s",
             source, matched,
         )
-        _notify_william(source, result)
+        _notify_operator(source, result)
         return result
 
     # Single low-confidence match → WARN
@@ -276,7 +276,7 @@ def scan_message(message: str, source: str = "unknown") -> FilterResult:
     return result
 
 
-def _notify_william(source: str, result: FilterResult) -> None:
+def _notify_operator(source: str, result: FilterResult) -> None:
     """Optional admin alert on a BLOCK (Telegram, if configured).
 
     The block itself is already logged by scan_message. With no notifier

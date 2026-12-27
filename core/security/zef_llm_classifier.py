@@ -7,7 +7,7 @@ Only runs on high-risk channels (webhook, ha_voice, cockpit).
 NOT on Telegram (already verified via ADMIN_USER_ID).
 NOT on A2A (internal, trusted agents only).
 
-Uses the local Ollama model (llama3.2:3b on Z620) — zero API cost.
+Uses the local Ollama model (llama3.2:3b on the primary host) — zero API cost.
 Fail-OPEN by design: regex is the primary filter, LLM is secondary hardening.
 """
 
@@ -77,7 +77,7 @@ def _extract_channel(source: str) -> str:
 
     Examples:
         "telegram:ADMIN_CHAT_ID" → "telegram"
-        "http:william"        → "http"
+        "http:operator"        → "http"
         "webhook:external"    → "webhook"
         "ha_voice:kitchen"    → "ha_voice"
         "cockpit:admin"       → "cockpit"

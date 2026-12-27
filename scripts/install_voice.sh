@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/install_voice.sh
 # =========================
-# One-shot voice-stack installer for Z620 (or any Linux deployment).
+# One-shot voice-stack installer for a Linux deployment.
 #
 # Usage:
 #     cd /opt/super-tanks

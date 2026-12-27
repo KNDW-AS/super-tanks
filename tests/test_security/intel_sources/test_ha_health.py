@@ -58,7 +58,7 @@ def _insert_approval(env_dir, *, status="pending",
             "INSERT INTO approval_requests "
             "(request_id, tool_name, user_id, reason, args_hash, "
             " args_len, status, created_at, expires_at) "
-            "VALUES (?, ?, 'william', 'reason', 'h', 0, ?, ?, ?)",
+            "VALUES (?, ?, 'operator', 'reason', 'h', 0, ?, ?, ?)",
             (f"req-{tool_name}-{created_offset_min}", tool_name, status,
              time.time() + (created_offset_min * 60),
              time.time() + (created_offset_min * 60) + 300),

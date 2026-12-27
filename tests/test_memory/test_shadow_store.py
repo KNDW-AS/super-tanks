@@ -56,10 +56,10 @@ class TestProposeClassification:
         assert timedelta(hours=23) < diff < timedelta(hours=25)
 
     def test_high_confidence_create_outside_namespace_requires_manual_review(self, shadow):
-        # The agent CANNOT auto-approve writes into public/family/system
+        # The agent CANNOT auto-approve writes into public/shared/system
         # paths by asserting high confidence — that's the memory-poisoning
         # attack vector the threat-model reviewer flagged. Manual review only.
-        result = shadow.propose("zeph", "/family/preferences/lighting",
+        result = shadow.propose("zeph", "/shared/preferences/lighting",
                                 "abstract", "overview",
                                 {"k": "v"}, confidence=0.9)
         assert result["status"] == "pending"
@@ -67,45 +67,45 @@ class TestProposeClassification:
         assert "Outside" in result["reason"] or "manual" in result["reason"].lower()
 
     def test_low_confidence_auto_rejected(self, shadow):
-        result = shadow.propose("zeph", "/family/preferences/x",
+        result = shadow.propose("zeph", "/shared/preferences/x",
                                 "a", "b", "c", confidence=0.3)
         assert result["status"] == "auto_rejected"
         assert "Confidence too low" in result["reason"]
 
     def test_sensitive_path_pending_no_auto_approve(self, shadow):
-        result = shadow.propose("zeph", "/family/health/illness",
+        result = shadow.propose("zeph", "/shared/health/illness",
                                 "a", "b", "c", confidence=0.95)
         assert result["status"] == "pending"
         assert result["auto_approve_at"] is None
         assert "Sensitive path" in result["reason"]
 
     def test_returns_unique_branch_id(self, shadow):
-        a = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        a = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
-        b = shadow.propose("zeph", "/family/preferences/b", "x", "y", "z",
+        b = shadow.propose("zeph", "/shared/preferences/b", "x", "y", "z",
                            confidence=0.9)
         assert a["branch_id"] != b["branch_id"]
 
 
 class TestSensitivePathDetection:
     @pytest.mark.parametrize("path", [
-        "/family/health/diabetes",
-        "/family/finance/account",
+        "/shared/health/diabetes",
+        "/shared/finance/account",
         "/system/config/x",
         "/system/passwords",
         "/system/admin/keys",
-        "/william/age/info",
+        "/operator/age/info",
     ])
     def test_sensitive(self, shadow, path):
         assert shadow._is_sensitive_path(path) is True
 
     @pytest.mark.parametrize("path", [
-        "/family/preferences/lighting",
-        "/family/routines",
+        "/shared/preferences/lighting",
+        "/shared/routines",
         "/aeris/learned/x",
         "/random/path",
         # Sibling paths must NOT be classified as sensitive — boundary check.
-        "/family/finances_summary",  # sibling of /family/finance
+        "/shared/finances_summary",  # sibling of /shared/finance
         "/system/configuration_log",  # sibling of /system/config
     ])
     def test_not_sensitive(self, shadow, path):
@@ -116,9 +116,9 @@ class TestSensitivePathDetection:
 
 class TestGetPending:
     def test_lists_pending_only(self, shadow):
-        a = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        a = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
-        b = shadow.propose("zeph", "/family/preferences/b", "x", "y", "z",
+        b = shadow.propose("zeph", "/shared/preferences/b", "x", "y", "z",
                            confidence=0.3)  # auto_rejected
         pending = shadow.get_pending()
         branch_ids = {p["branch_id"] for p in pending}
@@ -126,9 +126,9 @@ class TestGetPending:
         assert b["branch_id"] not in branch_ids
 
     def test_ordered_newest_first(self, shadow):
-        a = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        a = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
-        b = shadow.propose("zeph", "/family/preferences/b", "x", "y", "z",
+        b = shadow.propose("zeph", "/shared/preferences/b", "x", "y", "z",
                            confidence=0.9)
         pending = shadow.get_pending()
         assert pending[0]["branch_id"] == b["branch_id"]
@@ -136,7 +136,7 @@ class TestGetPending:
 
     def test_limit_respected(self, shadow):
         for i in range(5):
-            shadow.propose("zeph", f"/family/preferences/p{i}",
+            shadow.propose("zeph", f"/shared/preferences/p{i}",
                            "x", "y", "z", confidence=0.9)
         assert len(shadow.get_pending(limit=3)) == 3
 
@@ -145,14 +145,14 @@ class TestGetPending:
 
 class TestApprove:
     def test_merges_into_hierarchical_store(self, shadow):
-        r = shadow.propose("zeph", "/family/preferences/lighting",
+        r = shadow.propose("zeph", "/shared/preferences/lighting",
                            "abs", "ov", {"warm": True}, confidence=0.9)
-        result = shadow.approve(r["branch_id"], reviewed_by="william")
+        result = shadow.approve(r["branch_id"], reviewed_by="operator")
         assert result["success"] is True
         # Verify it actually landed in the hierarchical store.
         from core.memory.hierarchical_store import HierarchicalMemoryStore
         store = HierarchicalMemoryStore()
-        m = store.read("/family/preferences/lighting")
+        m = store.read("/shared/preferences/lighting")
         assert m is not None
         assert m.l2_full == {"warm": True}
 
@@ -166,12 +166,12 @@ class TestApprove:
         """
         from core.memory import secure_store
 
-        r = shadow.propose("zeph", "/family/preferences/denied",
+        r = shadow.propose("zeph", "/shared/preferences/denied",
                            "abs", "ov", {"x": 1}, confidence=0.9)
         monkeypatch.setattr(secure_store.SecureMemoryStore, "store",
                             lambda self, *a, **kw: None)
 
-        result = shadow.approve(r["branch_id"], reviewed_by="william")
+        result = shadow.approve(r["branch_id"], reviewed_by="operator")
 
         assert result["success"] is False
         assert "denied" in result["error"].lower()
@@ -184,7 +184,7 @@ class TestApprove:
         assert "not found" in result["error"]
 
     def test_already_approved_cannot_be_reapproved(self, shadow):
-        r = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        r = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
         shadow.approve(r["branch_id"])
         result = shadow.approve(r["branch_id"])
@@ -193,13 +193,13 @@ class TestApprove:
 
 class TestReject:
     def test_marks_rejected(self, shadow):
-        r = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        r = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
         result = shadow.reject(r["branch_id"], reason="not useful")
         assert result["success"] is True
 
     def test_only_pending_can_be_rejected(self, shadow):
-        r = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        r = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
         shadow.approve(r["branch_id"])
         result = shadow.reject(r["branch_id"])
@@ -210,7 +210,7 @@ class TestReject:
 
 class TestProcessAutoApprovals:
     def test_approves_proposals_past_their_window(self, shadow):
-        r = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        r = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
         # Manually backdate auto_approve_at.
         conn = shadow._get_conn()
@@ -227,7 +227,7 @@ class TestProcessAutoApprovals:
         assert shadow.get_pending() == []
 
     def test_does_not_approve_proposals_still_in_window(self, shadow):
-        shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                        confidence=0.9)
         assert shadow.process_auto_approvals() == 0
 
@@ -236,7 +236,7 @@ class TestProcessAutoApprovals:
 
 class TestExpireOld:
     def test_expires_past_ttl(self, shadow):
-        r = shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        r = shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                            confidence=0.9)
         conn = shadow._get_conn()
         try:
@@ -252,6 +252,6 @@ class TestExpireOld:
         assert shadow.get_pending() == []
 
     def test_keeps_proposals_within_ttl(self, shadow):
-        shadow.propose("zeph", "/family/preferences/a", "x", "y", "z",
+        shadow.propose("zeph", "/shared/preferences/a", "x", "y", "z",
                        confidence=0.9)
         assert shadow.expire_old_proposals() == 0

@@ -6,13 +6,13 @@ Escalation rules between Aeris and Zeph agents.
 Determines when one agent should defer to the other based on message
 content analysis. Supports both English and Norwegian keywords.
 
-Aeris handles: emotions, family, creativity, daily life, cooking, celebrations.
+Aeris handles: emotions, personal topics, creativity, daily life, cooking, celebrations.
 Zeph handles:  tech, security, code, system diagnostics, error analysis.
 Shared:        general questions, scheduling, reminders, weather.
 
 Also exports `verify_or_drop` (R-06): every A2A receive path MUST run
 incoming messages through this helper. An unsigned or tamper-detected
-message is dropped — a compromised agent forging `sender="william"`
+message is dropped — a compromised agent forging `sender="operator"`
 to escalate via A2A is the canonical privilege-escalation path on
 this channel.
 """
@@ -114,7 +114,7 @@ _TO_CODY_RAW = [
 
 # Keywords / patterns where Zeph should defer to Aeris
 _ZEPH_TO_AERIS_RAW = [
-    # English — emotions, family, creativity, daily life
+    # English — emotions, personal topics, creativity, daily life
     "emotions", "feelings", "sad", "happy", "angry", "worried",
     "family", "activities", "kids", "children", "creative",
     "cooking", "recipe", "bedtime", "story", "stories",
@@ -175,7 +175,7 @@ def should_escalate_to_zeph(message: str) -> bool:
 def should_escalate_to_aeris(message: str) -> bool:
     """
     Return True if the message contains patterns that indicate Aeris
-    should handle it (emotions, family, creativity, daily life, etc.).
+    should handle it (emotions, personal topics, creativity, daily life, etc.).
 
     :param message: The user message text to evaluate.
     :returns: True if any Zeph→Aeris trigger pattern matches.
@@ -209,7 +209,7 @@ def primary_responder(message: str) -> str:
         2. The agent with the most matches wins.
         3. Cody → Zeph → Aeris on ties (most-specific first); Aeris
            remains the default when no triggers fire, because she is
-           the family-facing frontline agent.
+           the user-facing frontline agent.
     """
     zeph_score = sum(1 for pat, _ in AERIS_TO_ZEPH_TRIGGERS if pat.search(message))
     aeris_score = sum(1 for pat, _ in ZEPH_TO_AERIS_TRIGGERS if pat.search(message))
@@ -253,7 +253,7 @@ def get_escalation_reason(message: str, from_agent: str) -> str:
         if matched:
             kw = ", ".join(matched[:5])
             return (
-                f"Zeph detected family/creative/emotional content (keywords: {kw}). "
+                f"Zeph detected personal/creative/emotional content (keywords: {kw}). "
                 f"Deferring to Aeris who is better suited for this."
             )
 

@@ -23,7 +23,7 @@ Plus three value types:
   WakeEvent       — wake word detected + room + audio handle
 
 NOTE: the voice surface is THE attacker's loudest entry point.
-Anyone in earshot of a mic — household guest, neighbour, TV ad,
+Anyone in earshot of a mic — guest, neighbour, TV ad,
 voice deepfake — can attempt to issue commands. Every transcript
 that flows from STT INTO an agent MUST go through ZEF first
 (core.voice.voice_security.scan_transcript) and every WRITE/EXEC

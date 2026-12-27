@@ -36,7 +36,7 @@ logger = logging.getLogger("super_tanks.user_manager")
 
 USER_DB = Path(__file__).resolve().parent.parent.parent / "data" / "users.db"
 
-# Session lifetime — 24h is the cockpit default. Long enough that William
+# Session lifetime — 24h is the cockpit default. Long enough that the operator
 # doesn't get logged out mid-day, short enough that a stolen session_id
 # stops working overnight. Tunable by callers via authenticate(ttl_hours=).
 DEFAULT_SESSION_TTL_HOURS = 24

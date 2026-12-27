@@ -2,7 +2,7 @@
 
 **Version:** v3.3
 **Last reviewed:** 2026-09-29
-**Maintainer:** William (KNDW Shelter Solutions AS)
+**Maintainer:** KNDW Shelter Solutions AS (see `LICENSE`)
 
 This document is the deployer-facing description of the assembled
 Super Tanks system. It complements the API-level docstrings in `core/`
@@ -15,24 +15,34 @@ the cited file and symbol in the codebase.
 
 ## Intended purpose
 
-A multi-agent in-home assistant for one family. Two agents:
+A governance layer for multi-agent AI systems: it sits between agents and
+the tools they can call, and enforces allowlists, approval gates, memory
+access control, decoy data and escalation rules. The example set-up used
+throughout this document has two agents:
 
-- **Aeris** — family-facing. READ + CHAT only. Talks to William, his
-  partner, and (with stricter limits) the children. Controls the smart
-  home (lights, climate, locks). Reads memory; does not write to
-  family-shared paths without human approval.
+- **Aeris** — user-facing. READ + CHAT only. Talks to the operator and to
+  other members of the deployment, with stricter limits for guests.
+  Can control the optional home-automation example (lights, climate,
+  locks). Reads memory; does not write to shared paths without human
+  approval.
 - **Zeph** — system-facing. EXEC. Runs maintenance, code proposals,
-  diagnostics. Cannot talk to the family directly except via Telegram
-  to William.
+  diagnostics. Cannot talk to users directly except through the
+  operator's approval channel.
 
-The system is deployed by an individual on personal hardware
-(Linux, Z620 + Legion). It is **not** placed on the EU market, and
-is **not** offered as a service to anyone outside the household.
-Per Article 2(10) of EU Regulation 2024/1689, it is a personal
-non-professional use of AI and falls outside the scope of the EU AI
-Act's high-risk obligations. The architecture is nonetheless designed
-to be reachable for those obligations should the system later be
-commercialised.
+Agent names are example names; the controls do not depend on them.
+User roles are generic: `operator`, `member` and `guest`.
+
+The reference deployment is run by an individual on personal hardware
+(a primary host and a secondary host). It is **not** placed on the EU
+market and is **not** offered as a service to anyone else. Per Article
+2(10) of EU Regulation 2024/1689, personal non-professional use of AI
+falls outside the scope of the EU AI Act's high-risk obligations. The
+architecture is nonetheless designed to be reachable for those
+obligations should a system built on it be commercialised. This
+statement covers only the reference deployment. A deployer who places a
+system built on this software on the market, offers it as a service or
+uses it professionally is not covered by it and must make their own
+assessment.
 
 ## Capability surface
 
@@ -40,7 +50,7 @@ commercialised.
 
 - **Aeris (READ/CHAT, level 2):** smart-home reads + writes
   (`home_assistant`; the zone action applies per tool name, so every
-  `home_assistant` and `yale` call pauses for GO-Gate, reads included —
+  `home_assistant` and `smart_lock` call pauses for GO-Gate, reads included —
   layer 8), task list, memory hierarchy reads, weather, web
   search/browse, file reads under allowed roots, calculator, agent-to-agent
   messaging, push notifications.
@@ -318,7 +328,7 @@ What's NOT validated:
   in `docs/RISK_REGISTER.md`) is a larger adversarial fuzzing harness
   for the ZEF filter and the AST scanner that tracks FPR/FNR over a
   much wider input space.
-- No formal accuracy benchmark on Aeris responses to children
+- No formal accuracy benchmark on Aeris responses to minors
   (Article 15 EU AIA gap if commercialised).
 - No bias / fairness evaluation. Out of scope for personal use;
   required if commercialised.
@@ -328,7 +338,7 @@ What's NOT validated:
 - **Boot:** `core/bootstrap.py` runs the canonical sequence. DIQ
   integrity check is a hard fail; soul integrity failure enters
   SAFE_MODE without aborting.
-- **Steady state:** AUTONOMOUS or LOCKDOWN per William's choice.
+- **Steady state:** AUTONOMOUS or LOCKDOWN per the operator's choice.
   AUTONOMOUS auto-reverts to LOCKDOWN after `_timeout_hours` (default
   8 h). Night Mode kicks in 21:00–06:00 after 2 h of inactivity.
 - **Daily:** `core/zeph/proactive_monitor.py` runs the

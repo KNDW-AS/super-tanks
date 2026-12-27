@@ -16,7 +16,7 @@ action.
 
 Every voice transcript is treated as untrusted input. Trust score
 does NOT lower the bar for voice. A command Aeris would accept from
-William's text channel (trusted source) is held to a stricter
+The operator's text channel (trusted source) is held to a stricter
 standard when it comes in through a microphone — because the
 microphone cannot tell who is speaking.
 
@@ -94,12 +94,12 @@ list (`core/voice/voice_security.py::_CRITICAL_PATTERNS`):
 
 The pattern list is intentionally broad. False positives — Aeris
 asking "do you want me to lock the door?" tripping the elevation —
-just mean William taps approve. False negatives mean an unlocked
+just mean the operator taps approve. False negatives mean an unlocked
 door.
 
 Add patterns by editing `_CRITICAL_PATTERNS` and bumping the test
 suite. The patterns ship as Norwegian + English alternation, because
-a household command might come in either.
+a command might come in either.
 
 ### 3. GO-Gate force-route
 
@@ -110,7 +110,7 @@ When `is_critical_command()` returns True, the pipeline:
    godkjenning. Du må stadfeste det på Telegram før eg gjer noko.")
 3. Does **not** call the agent runtime
 4. Returns the `VoiceResponse` with `requires_go_gate=True` so the
-   voice-runtime layer can route the GO-Gate handshake to William's
+   voice-runtime layer can route the GO-Gate handshake to the operator's
    Telegram
 
 The ACK text is identical for Aeris and Zeph by design — an
@@ -119,7 +119,7 @@ different phrase.
 
 The actual GO-Gate enqueue happens one layer up, in the voice
 runtime — not in the pipeline. This keeps the pipeline pure and
-unit-testable; the runtime is what knows how to reach William.
+unit-testable; the runtime is what knows how to reach the operator.
 
 ## Zeph as Voice-Gatekeeper
 
@@ -130,7 +130,7 @@ sets `routing_target="zeph"` on the `VoiceIntent` when
 or which agent Aeris would have handled the request for.
 
 Zeph's GO-Gate Telegram bot (`AERIS_GOGATE_TELEGRAM_TOKEN`) gets the
-approval request. William taps `/approve <id>` or `/deny <id>`. The
+approval request. The operator taps `/approve <id>` or `/deny <id>`. The
 voice runtime hears the resolution and either executes the action
 or speaks a refusal.
 
@@ -193,9 +193,9 @@ closes silently.
 
 The microphone hears, by default:
 
-- The people who live in the household
+- The people who live or work in the deployment
 - Guests
-- Children imitating commands
+- Anyone imitating commands
 - TV ads ("Hey Aeris, buy the…")
 - Audio deepfakes played from a phone
 - The neighbour shouting through an open window
@@ -204,9 +204,9 @@ The stack assumes ALL of these can speak. The defences:
 
 | Threat | Defence |
 |---|---|
-| TV/ad replay | `requires_go_gate` on every critical action; William must tap approve |
-| Deepfake of William | Same — voice is not authentication |
-| Child playing | Same — and `voice_security` looks for the *intent*, not the speaker |
+| TV/ad replay | `requires_go_gate` on every critical action; the operator must tap approve |
+| Deepfake of the operator | Same — voice is not authentication |
+| Playful use | Same — and `voice_security` looks for the *intent*, not the speaker |
 | Guest curious | Same |
 | Prompt injection in spoken text | ZEF scan before agent runtime |
 | Confused speech routed to wrong agent | `routing_target` is set deterministically by `vet_transcript`, not by the speaker's word choice |
@@ -218,7 +218,7 @@ Not in scope today:
   field, but it is NOT used for authentication. Voice biometrics
   are spoofable by recording. They live in the audit trail as a
   hint for review, not a gate.
-- **Anti-replay of approved actions**: if William approved
+- **Anti-replay of approved actions**: if the operator approved
   "unlock the door" yesterday, that approval does not authorise
   the same command today. Each GO-Gate request is one-shot.
 
@@ -259,6 +259,6 @@ Not in scope today:
 ## Authoring notes
 
 This document is operator-facing. It deliberately does not list
-specific token values, satellite IPs, or William's home topology.
+specific token values, satellite IPs, or the deployment's home topology.
 That information lives in `~/.config/super-tanks/env` and the HA
 configuration — out of git, out of this doc, out of search indexes.

@@ -54,8 +54,8 @@ class TestDirectivesContent:
                "kapabilitetar" in AERIS_SECURITY_DIRECTIVES
 
     def test_has_escalation_clause(self):
-        # When Aeris finds a gap, she should escalate to William or Zeph.
-        assert "William" in AERIS_SECURITY_DIRECTIVES
+        # When Aeris finds a gap, she should escalate to the operator or Zeph.
+        assert "operatøren" in AERIS_SECURITY_DIRECTIVES
         assert "Zeph" in AERIS_SECURITY_DIRECTIVES
 
 

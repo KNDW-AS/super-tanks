@@ -4,13 +4,13 @@ core/memory/shadow_store.py
 Shadow Memory — git-inspired write governance for hierarchical memory.
 
 All agent writes go through shadow proposals instead of writing directly.
-William reviews and approves/rejects via cockpit or auto-approve rules.
+The operator reviews and approves/rejects via cockpit or auto-approve rules.
 
 Flow:
   Agent calls memory_store_hierarchical → creates shadow proposal
   → Auto-approve rules check (confidence, path sensitivity, TTL)
   → Pending proposals appear in cockpit "Shadow Review" tab
-  → William approves → merged into main memory tree
+  → the operator approves → merged into main memory tree
   → Or auto-approved after 24h if rules match
   → Or expired after ttl_days (default 7)
 """
@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from core.db.connection import open_db
+from core.security.legacy_aliases import is_legacy_operator_id, operator_id
 
 logger = logging.getLogger("super_tanks.memory.shadow")
 
@@ -168,7 +169,7 @@ def propose(
           and confidence >= 0.8
           and _is_agent_private(path, agent_id)):
         # Auto-approve high-confidence creates ONLY in the agent's own
-        # private namespace. The agent self-pollutes at worst; family
+        # private namespace. The agent self-pollutes at worst; shared
         # / system memory is never auto-mutated on agent assertion.
         auto_approve_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
         status = "pending"
@@ -239,8 +240,38 @@ def get_pending(limit: int = 50) -> List[Dict]:
         conn.close()
 
 
-def approve(branch_id: str, reviewed_by: str = "william") -> Dict[str, Any]:
-    """Approve a shadow proposal and merge into main memory."""
+class _LegacyReviewerError(ValueError):
+    pass
+
+
+def _resolve_reviewer(reviewed_by: Optional[str]) -> str:
+    """Reviewer id for an approve/reject decision.
+
+    None -> the configured operator id (SUPER_TANKS_OPERATOR_ID, default
+    "operator"). An expired operator id is refused with an explicit message:
+    it neither gains operator standing silently nor fails without telling
+    the caller what to change.
+    """
+    if reviewed_by is None:
+        return operator_id()
+    if is_legacy_operator_id(reviewed_by):
+        raise _LegacyReviewerError(
+            "reviewed_by uses an expired operator id; omit it to use the "
+            "configured operator id, or set SUPER_TANKS_OPERATOR_ID"
+        )
+    return reviewed_by
+
+
+def approve(branch_id: str, reviewed_by: Optional[str] = None) -> Dict[str, Any]:
+    """Approve a shadow proposal and merge into main memory.
+
+    reviewed_by defaults to the configured operator id (SUPER_TANKS_OPERATOR_ID).
+    """
+    try:
+        reviewed_by = _resolve_reviewer(reviewed_by)
+    except _LegacyReviewerError as exc:
+        logger.warning("[SHADOW] approve of %s refused: %s", branch_id, exc)
+        return {"success": False, "error": str(exc)}
     conn = _get_conn()
     try:
         conn.execute("BEGIN IMMEDIATE")
@@ -310,8 +341,13 @@ def approve(branch_id: str, reviewed_by: str = "william") -> Dict[str, Any]:
         conn.close()
 
 
-def reject(branch_id: str, reviewed_by: str = "william", reason: str = "") -> Dict[str, Any]:
+def reject(branch_id: str, reviewed_by: Optional[str] = None, reason: str = "") -> Dict[str, Any]:
     """Reject a shadow proposal."""
+    try:
+        reviewed_by = _resolve_reviewer(reviewed_by)
+    except _LegacyReviewerError as exc:
+        logger.warning("[SHADOW] reject of %s refused: %s", branch_id, exc)
+        return {"success": False, "error": str(exc)}
     conn = _get_conn()
     try:
         now = datetime.now(timezone.utc).isoformat()

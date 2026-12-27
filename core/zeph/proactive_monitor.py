@@ -34,7 +34,7 @@ DATA_DIR = REPO_ROOT / "data"
 SCHEDULE_FILE = DATA_DIR / "monitor_schedule.json"
 
 # Schedules are interpreted in this timezone, not UTC. "daily_health"
-# at hour=22 means 22:00 in the configured tz — typically the family's
+# at hour=22 means 22:00 in the configured tz — typically the users'
 # local time. Default UTC keeps the old behaviour for callers that
 # haven't migrated. Override via SUPER_TANKS_TZ env var (any IANA tz
 # name like "Europe/Oslo").

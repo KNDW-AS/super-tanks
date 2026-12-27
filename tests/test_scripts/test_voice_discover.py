@@ -59,12 +59,12 @@ class TestScanHA:
         monkeypatch.setenv("HOMEASSISTANT_TOKEN", "abc")
 
         fake_states = [
-            {"entity_id": "media_player.kjokken_sonos",
-             "attributes": {"friendly_name": "Kjøkken Sonos"}},
-            {"entity_id": "media_player.stue_sonos",
-             "attributes": {"friendly_name": "Stue Sonos"}},
-            {"entity_id": "assist_satellite.kjokken_atom",
-             "attributes": {"friendly_name": "Kjøkken Atom"}},
+            {"entity_id": "media_player.kjokken_speaker",
+             "attributes": {"friendly_name": "Kjøkken Speaker"}},
+            {"entity_id": "media_player.stue_speaker",
+             "attributes": {"friendly_name": "Stue Speaker"}},
+            {"entity_id": "assist_satellite.kjokken_satellite",
+             "attributes": {"friendly_name": "Kjøkken Satellite"}},
             {"entity_id": "light.bedroom",  # ignored
              "attributes": {}},
         ]
@@ -76,9 +76,9 @@ class TestScanHA:
         data = json.loads(out)
         assert "rooms" in data
         assert "kjokken" in data["rooms"]
-        assert ("assist_satellite.kjokken_atom"
+        assert ("assist_satellite.kjokken_satellite"
                 in data["rooms"]["kjokken"]["mics"])
-        assert ("media_player.kjokken_sonos"
+        assert ("media_player.kjokken_speaker"
                 in data["rooms"]["kjokken"]["speakers"])
         # Light entity not pulled in.
         for room in data["rooms"].values():

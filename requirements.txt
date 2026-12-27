@@ -1,5 +1,5 @@
 # Aeris Gateway Dependencies
-# Pinned to versions installed on Z620 — 2026-03-15; security updates 2026-12-26
+# Pinned to versions installed on the primary host — 2026-03-15; security updates 2026-12-26
 
 # ── Core runtime (required for main_loop) ──────────────────────
 # chromadb: no fixed release yet (up to and including 1.5.9) for GHSA-f4j7-r4q5-qw2c,
@@ -26,7 +26,7 @@ markdownify==1.2.2
 cryptography==50.0.2
 watchdog==6.0.0
 
-# ── Voice pipeline (optional — Z620 CPU or Legion GPU) ────────
+# ── Voice pipeline (optional — primary-host CPU or secondary-host GPU) ────────
 faster-whisper==1.2.1
 sounddevice==0.5.5
 torch==2.13.0

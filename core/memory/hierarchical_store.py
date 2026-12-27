@@ -126,7 +126,7 @@ class HierarchicalMemoryStore:
         Store or overwrite a memory file.
 
         Args:
-            path: Logical memory path, e.g. "/family/preferences/lighting".
+            path: Logical memory path, e.g. "/shared/preferences/lighting".
             l0_abstract: One-sentence summary.
             l1_overview: Paragraph-level overview.
             l2_full: Full content (dict, list, or string).

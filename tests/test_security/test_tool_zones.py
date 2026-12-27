@@ -26,7 +26,7 @@ def test_unknown_tool_is_uncategorized_and_gated():
     ("password", ZoneAction.ALLOW),
     ("ha_search", ZoneAction.ALLOW),
     ("home_assistant", ZoneAction.GO_GATE),
-    ("yale", ZoneAction.GO_GATE),
+    ("smart_lock", ZoneAction.GO_GATE),
     ("file_write", ZoneAction.GO_GATE),
     ("shell_exec", ZoneAction.GO_GATE),
     ("memory_delete", ZoneAction.GO_GATE),

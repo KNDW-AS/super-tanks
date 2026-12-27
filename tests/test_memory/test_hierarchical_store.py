@@ -41,7 +41,7 @@ class TestMemoryFile:
 
 class TestResolvePath:
     def test_normal_path(self, store):
-        p = store._resolve_path("/family/lighting")
+        p = store._resolve_path("/shared/lighting")
         assert p.suffix == ".json"
         assert str(p).startswith(str(store.store_root.resolve()))
 
@@ -73,9 +73,9 @@ class TestResolvePath:
 
 class TestStoreAndRead:
     def test_round_trip_dict_payload(self, store):
-        store.store("/family/lighting", "abstract", "overview",
+        store.store("/shared/lighting", "abstract", "overview",
                     {"warm": True, "lumens": 800}, source_agent="aeris")
-        m = store.read("/family/lighting", level=2)
+        m = store.read("/shared/lighting", level=2)
         assert isinstance(m, MemoryFile)
         assert m.l0_abstract == "abstract"
         assert m.l1_overview == "overview"

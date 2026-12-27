@@ -2,6 +2,34 @@
 
 Three groups of changes since v3.2.0. Test suite: 1,604 tests collected (2 doc examples skipped without agentdojo / a live Ollama server).
 
+## Renamed names keep their protection (deprecated aliases)
+
+Memory namespaces, two tool names and the default operator id were renamed
+to neutral names. The old names remain as deprecated aliases and are at least
+as strictly protected as before (`core/security/legacy_aliases.py`):
+
+- Memory paths under the two expired namespaces are classified as the same
+  path under `/shared` and `/operator`. Honeypots stored under the old
+  names still trigger the alarm; sensitive paths stay sensitive; unknown
+  paths are still denied.
+- The two expired tool names resolve to `smart_lock` and `camera_monitor`
+  for the allowlist and the tool zone, so the lock tool keeps its GO-Gate. A tool module that your own deployment
+  registered under an old module name must be renamed or re-registered;
+  the old module names are no longer imported.
+- Memory paths are normalised (`..`, `.`, repeated slashes) before they are
+  classified. Before this, `/shared/preferences/../finance/...` was
+  classified as the public prefix while the store resolved it to the
+  sensitive path.
+- The default reviewer id in `shadow_store.approve` / `reject` is now the
+  operator id, configurable with `SUPER_TANKS_OPERATOR_ID` (default
+  `operator`). Passing the expired id explicitly is refused with a message;
+  it is not accepted silently.
+- `.dockerignore` now excludes all of `memory/hierarchical/`, so data left
+  under old namespace directories is never copied into an image.
+- Existing stored data is not migrated. Data under an expired namespace
+  stays where it is and is protected by the aliases above; move it to the
+  new namespace when convenient.
+
 ## Gateway layers 7–10 now enforce
 
 Previously documented but not present in this repository.
@@ -40,7 +68,7 @@ Previously documented but not present in this repository.
   every call (one approval = one execution of the identical call). Map your tools with `tool_zones.set_tool_zone(...)`.
 - These tools now pause for GO-Gate on every call, reads included (the zone
   action is per tool name; one approval = one execution):
-  `home_assistant`, `yale`
+  `home_assistant`, `smart_lock`
   (physical actuation); `file_write`, `memory_store`,
   `memory_store_hierarchical`, `memory_tools`, `memory_consolidate`,
   `shadow_store_propose`; `image_generate`; `shell_exec`, `python_exec`,

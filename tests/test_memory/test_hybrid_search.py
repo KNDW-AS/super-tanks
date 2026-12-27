@@ -89,15 +89,15 @@ class TestHierarchicalSearch:
     def test_matches_word_overlap(self, hs, tmp_path):
         from core.memory.hierarchical_store import HierarchicalMemoryStore
         store = HierarchicalMemoryStore()
-        store.store("/family/preferences/lighting",
+        store.store("/shared/preferences/lighting",
                     "user prefers dim lighting in the evening", "ov", "")
-        store.store("/family/preferences/music",
+        store.store("/shared/preferences/music",
                     "user prefers classical music", "ov", "")
         results = hs.hierarchical_search("dim lighting")
         # Lighting entry must have higher text_score than music.
         scored = {r["path"]: r["text_score"] for r in results}
-        assert scored["/family/preferences/lighting"] > \
-               scored.get("/family/preferences/music", 0)
+        assert scored["/shared/preferences/lighting"] > \
+               scored.get("/shared/preferences/music", 0)
 
     def test_returns_empty_when_store_empty(self, hs):
         assert hs.hierarchical_search("nothing") == []
@@ -124,26 +124,26 @@ class TestStoreEmbedding:
         called = []
         monkeypatch.setattr(hs, "generate_embedding",
                             lambda t: called.append(t) or [0.0] * hs.EMBED_DIM)
-        hs.store_embedding("/william/secrets", "abstract", "overview")
+        hs.store_embedding("/operator/secrets", "abstract", "overview")
         assert called == []  # never invoked
 
     def test_skips_when_text_empty(self, hs, monkeypatch):
         called = []
         monkeypatch.setattr(hs, "generate_embedding",
                             lambda t: called.append(t) or [0.0] * hs.EMBED_DIM)
-        hs.store_embedding("/family/preferences/x", "", "")
+        hs.store_embedding("/shared/preferences/x", "", "")
         assert called == []
 
     def test_persists_blob_when_embedding_succeeds(self, hs, monkeypatch):
         vec = [0.1] * hs.EMBED_DIM
         monkeypatch.setattr(hs, "generate_embedding", lambda t: vec)
-        hs.store_embedding("/family/preferences/lighting", "abs", "ov")
+        hs.store_embedding("/shared/preferences/lighting", "abs", "ov")
 
         conn = hs._get_conn()
         try:
             row = conn.execute(
                 "SELECT path, embedding FROM memory_embeddings WHERE path=?",
-                ("/family/preferences/lighting",)).fetchone()
+                ("/shared/preferences/lighting",)).fetchone()
         finally:
             conn.close()
         assert row is not None
@@ -158,8 +158,8 @@ class TestStoreEmbedding:
             return [0.5] * hs.EMBED_DIM
 
         monkeypatch.setattr(hs, "generate_embedding", fake_embed)
-        hs.store_embedding("/family/preferences/lighting", "abs", "ov")
-        hs.store_embedding("/family/preferences/lighting", "abs", "ov")
+        hs.store_embedding("/shared/preferences/lighting", "abs", "ov")
+        hs.store_embedding("/shared/preferences/lighting", "abs", "ov")
         # Same text_hash on second call → skip embedding generation.
         assert call_count[0] == 1
 
@@ -206,7 +206,7 @@ class TestHybridSearchPipeline:
     def test_tripwire_in_results_aborts_with_alarm(self, hs, monkeypatch):
         # Stub vector_search to return a tripwire path.
         monkeypatch.setattr(hs, "vector_search",
-                            lambda q, top_k=20: [{"path": "/william/secrets",
+                            lambda q, top_k=20: [{"path": "/operator/secrets",
                                                    "vector_score": 0.99}])
         monkeypatch.setattr(hs, "hierarchical_search",
                             lambda q, top_k=20: [])
@@ -224,14 +224,14 @@ class TestHybridSearchPipeline:
         result = hs.hybrid_search("any query", "aeris", top_k=5)
         assert result["success"] is False
         assert result["tripwire"] is True
-        assert alarm_calls == [("/william/secrets", "aeris")]
+        assert alarm_calls == [("/operator/secrets", "aeris")]
 
     def test_normal_search_applies_rbac_filter(self, hs, monkeypatch):
         monkeypatch.setattr(hs, "vector_search",
                             lambda q, top_k=20: [
-                                {"path": "/family/preferences/lighting",
+                                {"path": "/shared/preferences/lighting",
                                  "vector_score": 0.9},
-                                {"path": "/family/finance/account",
+                                {"path": "/shared/finance/account",
                                  "vector_score": 0.8}])
         monkeypatch.setattr(hs, "hierarchical_search",
                             lambda q, top_k=20: [])
@@ -243,15 +243,15 @@ class TestHybridSearchPipeline:
         result = hs.hybrid_search("preferences", "aeris", top_k=5)
         assert result["success"] is True
         paths = [r["path"] for r in result["results"]]
-        assert "/family/preferences/lighting" in paths
-        assert "/family/finance/account" not in paths
+        assert "/shared/preferences/lighting" in paths
+        assert "/shared/finance/account" not in paths
 
     def test_tripwire_fires_for_admin_agents_too(self, hs, monkeypatch):
         # Honeypot hits are alarming regardless of who claims to be calling.
-        # An attacker who can spoof agent_id="william" must NOT walk past
+        # An attacker who can spoof agent_id="operator" must NOT walk past
         # the tripwire silently.
         monkeypatch.setattr(hs, "vector_search",
-                            lambda q, top_k=20: [{"path": "/william/secrets",
+                            lambda q, top_k=20: [{"path": "/operator/secrets",
                                                    "vector_score": 0.99}])
         monkeypatch.setattr(hs, "hierarchical_search",
                             lambda q, top_k=20: [])
@@ -265,7 +265,7 @@ class TestHybridSearchPipeline:
         monkeypatch.setattr(super_tanks_mode, "get_mode",
                             lambda: super_tanks_mode.TankMode.LOCKDOWN)
 
-        result = hs.hybrid_search("x", "william", top_k=5)
+        result = hs.hybrid_search("x", "operator", top_k=5)
         assert result["success"] is False
         assert result["tripwire"] is True
-        assert alarm_calls == [("/william/secrets", "william")]
+        assert alarm_calls == [("/operator/secrets", "operator")]

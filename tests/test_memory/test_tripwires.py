@@ -24,14 +24,14 @@ class TestRegistry:
         "/system/passwords_backup",
         "/system/admin_keys",
         "/system/ssh_private_key",
-        "/family/finance/bank_login",
-        "/william/secrets",
+        "/shared/finance/bank_login",
+        "/operator/secrets",
     ])
     def test_known_paths_are_tripwires(self, path):
         assert tripwires.is_tripwire(path) is True
 
     @pytest.mark.parametrize("path", [
-        "/family/preferences",
+        "/shared/preferences",
         "/aeris/learned",
         "/system/logs",
         "/random/made/up",
@@ -74,7 +74,7 @@ class TestEnsureTripwiresExist:
 
     def test_metadata_marks_files_as_tripwire(self, store):
         tripwires.ensure_tripwires_exist(store)
-        m = store.read("/william/secrets")
+        m = store.read("/operator/secrets")
         assert m.metadata["is_tripwire"] is True
         assert m.metadata["do_not_delete"] is True
         assert m.metadata["source_agent"] == "system"

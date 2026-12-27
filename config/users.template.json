@@ -10,15 +10,15 @@
     "content_filter": "",
     "permitted_entities": []
   },
-  "example_child": {
-    "name": "Child Name",
+  "example_guest": {
+    "name": "Guest Name",
     "level": 1,
     "pin": "change_me",
     "telegram_id": "",
     "curfew_time": "21:00",
     "emergency_override": true,
     "content_filter": "no violence, no political discussion, age-appropriate content",
-    "goodnight_message": "God natt! Aeris er her om du treng noko.",
+    "goodnight_message": "Good night! Aeris is here if you need anything.",
     "permitted_entities": ["light.bedroom", "media_player.bedroom"],
     "filter_alerts": true,
     "alert_content": false

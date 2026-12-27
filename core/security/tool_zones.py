@@ -32,6 +32,8 @@ import logging
 from enum import Enum
 from typing import Dict, List
 
+from core.security.legacy_aliases import canonical_tool_name, is_legacy_tool_name
+
 logger = logging.getLogger("super_tanks.tool_zones")
 
 
@@ -39,7 +41,7 @@ class Zone(str, Enum):
     FILESYSTEM_RO = "filesystem_ro"   # read local files / memory / status
     NETWORK_READ = "network_read"     # read-only network (public or LAN), pure compute
     TASKS = "tasks"                   # the agents' own task list
-    AGENT_COMMS = "agent_comms"       # signed A2A messages, household notifications
+    AGENT_COMMS = "agent_comms"       # signed A2A messages, user notifications
     SMARTHOUSE = "smarthouse"         # physical actuation: locks, climate, lights
     FILESYSTEM_RW = "filesystem_rw"   # write files / memory
     NETWORK_WRITE = "network_write"   # outbound side effects (send, post, generate)
@@ -60,14 +62,14 @@ class ZoneAction(str, Enum):
 #   Reading, pure computation and the agents' own bookkeeping do not.
 #   - home_assistant: can switch lights, climate and locks → SMARTHOUSE
 #     (GO-Gate).
-#   - yale: the reference implementation only reads lock status and
+#   - smart_lock: the reference implementation only reads lock status and
 #     history, but the name maps to lock hardware and this repo ships no
 #     implementation, so it defaults to SMARTHOUSE (GO-Gate). A
-#     deployment whose `yale` is provably read-only can re-map it.
-#   - pet_camera: the reference implementation reads camera status and
-#     keeps an in-memory feeding log; it drives no hardware → NETWORK_READ.
+#     deployment whose `smart_lock` is provably read-only can re-map it.
+#   - camera_monitor: the reference implementation reads camera status and
+#     keeps an in-memory event log; it drives no hardware → NETWORK_READ.
 #   - ha_search / ha_config: read Home Assistant state only → NETWORK_READ.
-#   - notify_home: pushes a message/TTS to household devices; no state
+#   - notify_home: pushes a message/TTS to connected devices; no state
 #     change beyond the notification → AGENT_COMMS (allow).
 #   - task_add / task_done / task_list: the agents' own task list, no
 #     execution path → TASKS (allow).
@@ -101,7 +103,7 @@ TOOL_ZONES: Dict[str, Zone] = {
     "password": Zone.NETWORK_READ,
     "ha_search": Zone.NETWORK_READ,
     "ha_config": Zone.NETWORK_READ,
-    "pet_camera": Zone.NETWORK_READ,
+    "camera_monitor": Zone.NETWORK_READ,
     # tasks
     "task_list": Zone.TASKS,
     "task_add": Zone.TASKS,
@@ -112,7 +114,7 @@ TOOL_ZONES: Dict[str, Zone] = {
     "notify_home": Zone.AGENT_COMMS,
     # smarthouse (physical actuation)
     "home_assistant": Zone.SMARTHOUSE,
-    "yale": Zone.SMARTHOUSE,
+    "smart_lock": Zone.SMARTHOUSE,
     # filesystem_rw
     "file_write": Zone.FILESYSTEM_RW,
     "memory_store": Zone.FILESYSTEM_RW,
@@ -162,6 +164,13 @@ def get_zone(tool_name: str, warn: bool = True) -> Zone:
     """Zone for a tool; UNCATEGORIZED if not mapped (warns once per call
     when `warn` is true — the gateway's zone check is the one caller
     that warns)."""
+    if is_legacy_tool_name(tool_name):
+        # An expired tool name keeps the zone (and so the gating) of its
+        # replacement; it is never treated as an unmapped, looser tool.
+        if warn:
+            logger.warning("tool %r is a deprecated alias of %r", tool_name,
+                           canonical_tool_name(tool_name))
+        tool_name = canonical_tool_name(tool_name)
     zone = TOOL_ZONES.get(tool_name)
     if zone is None:
         if warn:
@@ -186,7 +195,7 @@ def risk_weight(tool_name: str) -> float:
 
 def set_tool_zone(tool_name: str, zone: Zone) -> None:
     """Map (or re-map) a tool. Call at startup, before dispatching."""
-    TOOL_ZONES[tool_name] = Zone(zone)
+    TOOL_ZONES[canonical_tool_name(tool_name)] = Zone(zone)
 
 
 def set_zone_action(zone: Zone, action: ZoneAction) -> None:

@@ -5,8 +5,9 @@ __pycache__
 venv/
 data/*.db
 data/vector_db/
-memory/hierarchical/family/
-memory/hierarchical/william/
+# The whole memory store, including directories left by earlier releases
+# under expired namespace names. Never bake stored memory into an image.
+memory/hierarchical/
 quarantine/
 *.log
 .pytest_cache

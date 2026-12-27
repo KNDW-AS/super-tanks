@@ -137,7 +137,7 @@ class TestFindPendingDuplicate:
 
     def test_approved_request_not_returned_as_pending_dup(self, store):
         req = store.create_request("t", "u", "x", {"a": 1})
-        store.approve_request(req.request_id, admin_id="william")
+        store.approve_request(req.request_id, admin_id="operator")
         assert store.find_pending_duplicate("t", "u", {"a": 1}) is None
 
 
@@ -146,14 +146,14 @@ class TestFindPendingDuplicate:
 class TestFindApprovedRequest:
     def test_returns_recent_approval(self, store):
         req = store.create_request("t", "u", "x", {"a": 1})
-        store.approve_request(req.request_id, admin_id="william")
+        store.approve_request(req.request_id, admin_id="operator")
         found = store.find_approved_request("t", "u", {"a": 1})
         assert found is not None
         assert found.request_id == req.request_id
 
     def test_older_than_window_excluded(self, store):
         req = store.create_request("t", "u", "x", {"a": 1})
-        store.approve_request(req.request_id, admin_id="william")
+        store.approve_request(req.request_id, admin_id="operator")
         # Manually backdate resolved_at far in the past.
         conn = store._get_conn()
         try:
@@ -172,34 +172,34 @@ class TestFindApprovedRequest:
 class TestApproveDeny:
     def test_approve_sets_status_and_admin(self, store):
         req = store.create_request("t", "u", "x", {})
-        assert store.approve_request(req.request_id, "william") is True
+        assert store.approve_request(req.request_id, "operator") is True
         fetched = store.get_request(req.request_id)
         assert fetched.status == ApprovalStatus.APPROVED
-        assert fetched.resolved_by == "william"
+        assert fetched.resolved_by == "operator"
 
     def test_approve_fails_when_not_pending(self, store):
         req = store.create_request("t", "u", "x", {})
-        store.approve_request(req.request_id, "william")
-        assert store.approve_request(req.request_id, "william") is False
+        store.approve_request(req.request_id, "operator")
+        assert store.approve_request(req.request_id, "operator") is False
 
     def test_approve_fails_when_expired(self, store):
         req = store.create_request("t", "u", "x", {}, ttl_seconds=-1)
         time.sleep(0.01)
-        assert store.approve_request(req.request_id, "william") is False
+        assert store.approve_request(req.request_id, "operator") is False
 
     def test_approve_unknown_request_fails(self, store):
-        assert store.approve_request("no-such", "william") is False
+        assert store.approve_request("no-such", "operator") is False
 
     def test_deny_sets_status(self, store):
         req = store.create_request("t", "u", "x", {})
-        assert store.deny_request(req.request_id, "william") is True
+        assert store.deny_request(req.request_id, "operator") is True
         fetched = store.get_request(req.request_id)
         assert fetched.status == ApprovalStatus.DENIED
 
     def test_deny_fails_when_already_denied(self, store):
         req = store.create_request("t", "u", "x", {})
-        store.deny_request(req.request_id, "william")
-        assert store.deny_request(req.request_id, "william") is False
+        store.deny_request(req.request_id, "operator")
+        assert store.deny_request(req.request_id, "operator") is False
 
 
 # ── expire_old_requests ────────────────────────────────────────────────────
@@ -209,7 +209,7 @@ class TestListPending:
         a = store.create_request("t", "u", "x", {"a": 1})
         b = store.create_request("t", "u", "x", {"a": 2})
         # Resolve the older one — it should drop out of the list.
-        store.approve_request(a.request_id, "william")
+        store.approve_request(a.request_id, "operator")
         pending = store.list_pending()
         ids = [p.request_id for p in pending]
         assert ids == [b.request_id]
@@ -282,7 +282,7 @@ class TestCheckToolPermission:
     def test_recent_approval_reused(self, fresh_singleton):
         policy = {"tools": {"shell_exec": {"permission": "ask_admin"}}}
         _, rid, _ = check_tool_permission("shell_exec", "zeph", {"cmd": "rm"}, policy)
-        fresh_singleton.approve_request(rid, admin_id="william")
+        fresh_singleton.approve_request(rid, admin_id="operator")
         allowed, rid2, status = check_tool_permission(
             "shell_exec", "zeph", {"cmd": "rm"}, policy)
         assert allowed is True
@@ -304,15 +304,15 @@ class TestRequestStatus:
 
     def test_approved_status_includes_receipt(self, fresh_singleton):
         req = fresh_singleton.create_request("t", "u", "x", {})
-        fresh_singleton.approve_request(req.request_id, "william")
+        fresh_singleton.approve_request(req.request_id, "operator")
         status = get_request_status(req.request_id)
         assert status["status"] == "approved"
-        assert status["receipt"]["approved_by"] == "william"
+        assert status["receipt"]["approved_by"] == "operator"
 
     def test_approval_receipt_only_for_approved(self, fresh_singleton):
         req = fresh_singleton.create_request("t", "u", "x", {})
         assert get_approval_receipt(req.request_id) is None
-        fresh_singleton.approve_request(req.request_id, "william")
+        fresh_singleton.approve_request(req.request_id, "operator")
         receipt = get_approval_receipt(req.request_id)
         assert receipt is not None
         assert receipt["status"] == "APPROVED"

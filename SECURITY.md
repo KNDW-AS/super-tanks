@@ -1,7 +1,7 @@
 # Security Policy
 
 Super Tanks is a multi-agent AI governance framework. Agents (Aeris and Zeph)
-talk to a family, control a smart home, and execute code under tight
+talk to users, can control an optional home-automation example, and execute code under tight
 constraints. A flaw in any of the layers below can let one agent escalate
 beyond its allowed surface — so we want to hear about it.
 
@@ -38,7 +38,7 @@ A useful report contains:
 - **Within 30 days:** initial assessment with severity (Critical / High /
   Medium / Low) using a local adaptation of CVSS that weights *agentic
   blast radius* (can the bypass let one agent gain another's tool surface?
-  Cross trust boundaries? Reach the smart home?).
+  Cross trust boundaries? Reach the home-automation example?).
 - **Within 90 days for Critical/High:** patched release + advisory.
 
 We will credit reporters in the advisory unless you request anonymity.
@@ -168,5 +168,5 @@ are welcome.
 ## Contact
 
 - Email: security@aeris.no
-- Maintainer: William (KNDW Shelter Solutions AS)
+- Maintainer: KNDW Shelter Solutions AS (see `LICENSE`)
 - License: Apache 2.0 (see `LICENSE`)

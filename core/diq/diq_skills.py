@@ -33,7 +33,7 @@ class SkillResponse:
 
 class DIQSkill(ABC):
     """
-    Base contract for ALL skills in AerisProject.
+    Base contract for ALL skills in Super Tanks.
 
     Skills differ from tools:
     - Tools are exposed to the LLM via function calling

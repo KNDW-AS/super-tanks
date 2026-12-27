@@ -8,7 +8,7 @@ Flow:
 1. Watch quarantine/incoming/ directory
 2. On new proposal: Run security scan
 3. Update proposal with scan results
-4. Notify William via approval_gate for approval
+4. Notify the operator via approval_gate for approval
 5. On approval: Apply changes to codebase
 
 Author: Kimi (OpenClaw) for The Handover
@@ -324,7 +324,7 @@ class QuarantineWatcher(FileSystemEventHandler):
                     asyncio.run_coroutine_threadsafe(self._scan_and_notify(proposal_id), self.loop)
 
     async def _scan_and_notify(self, proposal_id: str):
-        """Scan proposal and notify William via approval_gate"""
+        """Scan proposal and notify the operator via approval_gate"""
         self.logger.info(f"[ZEPH_SCAN] START_SCAN: {proposal_id}")
         proposal_path = self.storage.base_path / proposal_id
 
@@ -393,9 +393,9 @@ class QuarantineWatcher(FileSystemEventHandler):
                 self._notify_auto_approve(proposal_id, scan_result)
             else:
                 self.storage.update_status(proposal_id, "pending_review")
-                self.logger.info(f"Proposal {proposal_id} ready for William review")
+                self.logger.info(f"Proposal {proposal_id} ready for operator review")
 
-            # Notify William via approval gate (best-effort, PASS/WARN only)
+            # Notify the operator via approval gate (best-effort, PASS/WARN only)
             if not _auto_approve:
                 pass  # Fall through to existing notification code
             try:
@@ -410,7 +410,7 @@ class QuarantineWatcher(FileSystemEventHandler):
                 self.logger.error(f"Failed to send approval request: {type(e).__name__}: {e}")
 
     def _notify_auto_approve(self, proposal_id: str, scan_result: SecurityScanResult):
-        """Notify William that a proposal was auto-approved in AUTONOMOUS mode."""
+        """Notify the operator that a proposal was auto-approved in AUTONOMOUS mode."""
         try:
             import requests as _req
             _token = os.environ.get("AERIS_GOGATE_TELEGRAM_TOKEN")

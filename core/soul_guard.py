@@ -2,13 +2,13 @@
 core/soul_guard.py - Soul Integrity Guard
 
 Checks SHA256 hashes of aeris_soul.py and zeph_soul.py at startup.
-On mismatch: does NOT crash — enters SAFE_MODE and notifies William via Telegram.
+On mismatch: does NOT crash — enters SAFE_MODE and notifies the operator via Telegram.
 
 Safe Mode means:
   - System starts and responds to messages
   - No write operations, no tool execution, no external actions
   - All requests get a canned response explaining safe mode
-  - William must send /approve_soul_start to resume normal operation
+  - The operator must send /approve_soul_start to resume normal operation
 """
 
 import hashlib
@@ -39,7 +39,7 @@ def _hash_file(path: Path) -> str:
 
 def _send_telegram_alert(message: str) -> None:
     """
-    Send Telegram alert to admin (William) about soul integrity violation.
+    Send Telegram alert to admin (the operator) about soul integrity violation.
     Best-effort — never raises, never blocks startup.
     """
     try:
@@ -154,7 +154,7 @@ def check_soul_integrity() -> Tuple[bool, str]:
         print("═" * 70)
         print(reason)
         print("\nSystem is running in SAFE MODE.")
-        print("William has been notified via Telegram.")
+        print("The operator has been notified via Telegram.")
         print("Send /approve_soul_start to resume normal operation.")
         print("═" * 70 + "\n")
 
@@ -199,8 +199,8 @@ def safe_mode_response() -> str:
     return (
         "⚠️ *System er i SAFE MODE*\n\n"
         "En eller flere soul-filer har blitt endret siden forseglingen. "
-        "Jeg kan ikke utføre handlinger eller svare normalt før William "
+        "Jeg kan ikke utføre handlinger eller svare normalt før operatøren "
         "har godkjent situasjonen.\n\n"
-        "William er varslet via Telegram.\n"
+        "Operatøren er varslet via Telegram.\n"
         "Send `/approve_soul_start` for å gjenoppta normal drift."
     )

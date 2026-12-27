@@ -3,7 +3,7 @@ core/voice/voice_profiles.py
 ==============================
 Canonical voice-id map for the two agents.
 
-Aeris is the family-facing agent; her voice should be warm, clear,
+Aeris is the user-facing agent; her voice should be warm, clear,
 unhurried — the one telling bedtime stories. Zeph is the technical
 agent; his voice should be calm, precise, and a little flatter — the
 one reporting that the dispatch audit chain just verified.
@@ -48,10 +48,10 @@ _DEFAULT_PROFILES: Dict[str, VoiceProfile] = {
     "aeris": VoiceProfile(
         agent_id="aeris",
         # Piper Norwegian female. The medium quality model balances
-        # latency vs naturalness for the family-facing use cases.
+        # latency vs naturalness for the user-facing use cases.
         voice_id="no_NO-talesyntese-medium",
         language="no_NO",
-        description="Warm Norwegian female — Aeris's family voice",
+        description="Warm Norwegian female — Aeris's user-facing voice",
     ),
     "zeph": VoiceProfile(
         agent_id="zeph",
@@ -69,7 +69,7 @@ _DEFAULT_PROFILES: Dict[str, VoiceProfile] = {
         # because most code-review vocabulary (function, return,
         # commit, refactor) is English anyway, and a different
         # language makes Cody trivially distinguishable from Aeris
-        # and Zeph by ear — important so children and guests can
+        # and Zeph by ear — important so other users and guests can
         # tell who's talking. The operator can switch to a Norwegian
         # model via ST_VOICE_CODY / ST_VOICE_LANG if preferred.
         voice_id="en_US-libritts_r-medium",
